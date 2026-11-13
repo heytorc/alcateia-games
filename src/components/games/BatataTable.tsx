@@ -10,6 +10,8 @@ type BatataTableProps = {
   /** Quem explodiu: a bomba some e o avatar explode. */
   explodedId: string | null;
   scores: Scores;
+  /** Presente só para quem segura a batata: tocar na mesa passa a bomba. */
+  onPass?: () => void;
 };
 
 const RADIUS_PERCENT = 38;
@@ -116,7 +118,7 @@ function Blast() {
 }
 
 /** Mesa da Batata Quente: os jogadores em roda (mesma ordem em todos os aparelhos) e a bomba junto ao portador. */
-export function BatataTable({ players, selfId, holderId, explodedId, scores }: BatataTableProps) {
+export function BatataTable({ players, selfId, holderId, explodedId, scores, onPass }: BatataTableProps) {
   const reduceMotion = useReducedMotion();
   const ring = [...players].sort((a, b) => a.id.localeCompare(b.id));
   const slots = ring.map((player, index) => {
@@ -131,9 +133,30 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores }: B
 
   return (
     <motion.div
-      className="neon-box relative aspect-square w-full max-w-[290px] rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] sm:max-w-[380px]"
-      role="group"
-      aria-label="Mesa da Batata Quente"
+      // Com a batata, a mesa inteira é o botão de passar: `touch-none` impede que o toque role a página.
+      className={`neon-box relative aspect-square w-full max-w-[290px] rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] sm:max-w-[380px] ${
+        onPass ? "cursor-pointer touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
+      }`}
+      role={onPass ? "button" : "group"}
+      tabIndex={onPass ? 0 : undefined}
+      aria-label={onPass ? "Toque na mesa para passar a batata" : "Mesa da Batata Quente"}
+      onPointerDown={
+        onPass
+          ? (event) => {
+              event.preventDefault();
+              onPass();
+            }
+          : undefined
+      }
+      onKeyDown={
+        onPass
+          ? (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              if (!event.repeat) onPass();
+            }
+          : undefined
+      }
       // Estremece a mesa inteira quando alguém explode.
       animate={explodedId && !reduceMotion ? { x: [0, -7, 7, -5, 5, -2, 0] } : { x: 0 }}
       transition={{ duration: 0.45 }}>

@@ -22,8 +22,8 @@ Você é especialista na **Batata Quente** (rota `/batata`). O arquivo fica em `
 - O tempo da bomba (`fuseTimer`) vive só numa ref do anfitrião: não vai para estado, tela, payload nem log. Ao recarregar no meio da rodada, `resumeFuse` sorteia outro tempo dentro do mesmo intervalo. Isso esconde o tempo só na interface; o console do anfitrião o revela e não há anti-trapaça (ver CLAUDE.md).
 - Destino do passe: nunca o portador atual; com mais de 3 jogadores, nunca o anterior (`pickNextHolder`). Se o portador sai da sala, `reassignIfGone` passa a batata adiante.
 - Handlers idempotentes: com `meta.replay` não tocam som nem vibram.
-- Quem recebe a batata ignora o agito por `PASS_COOLDOWN_MS`, senão o agito de quem passou repassa na hora. O botão "Passar sem agitar" é obrigatório (iOS sem permissão, desktop, sensor ruim).
+- Quem recebe a batata ignora o agito por `PASS_COOLDOWN_MS`, senão o agito de quem passou repassa na hora. O toque na mesa (`onPass`, `touch-none` para não rolar a página) é obrigatório como alternativa ao agito (iOS sem permissão, desktop, sensor ruim).
 - `Wake Lock` e vibração são melhoria: falhas são silenciosas.
 
 ## Como verificar
-Duas ou mais abas na mesma sala (o agito só em celular real; no desktop use "Passar sem agitar"): criar sala com N rodadas, iniciar, passar a batata, conferir o destino, a explosão após o mínimo de 3 s × N, o placar, o pódio final, reload do anfitrião e de um convidado no meio da rodada, encerrar a sala. `npm run lint && npm test`.
+Duas ou mais abas na mesma sala (o agito só em celular real; no desktop clique na mesa): criar sala com N rodadas, iniciar, passar a batata, conferir o destino, a explosão após o mínimo de 3 s × N, o placar, o pódio final, reload do anfitrião e de um convidado no meio da rodada, encerrar a sala. `npm run lint && npm test`.

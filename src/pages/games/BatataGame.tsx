@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LogIn, Play, Plus, RotateCcw, Send, SkipForward, Smartphone, Trophy } from "lucide-react";
+import { LogIn, Play, Plus, RotateCcw, SkipForward, Smartphone, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -740,6 +740,7 @@ export function BatataGame() {
             holderId={holder}
             explodedId={exploded}
             scores={scores}
+            onPass={selfIsHolder && exploded === null ? requestPass : undefined}
           />
           {exploded !== null ? (
             <>
@@ -785,18 +786,12 @@ export function BatataGame() {
                 {selfIsHolder ? "A batata está com você" : `${nameOf(holder)} está com a batata`}
               </p>
               {selfIsHolder && (
-                <div className="flex w-full max-w-[380px] flex-col items-center gap-3 rounded-md border border-[#ff3ea5] p-4 text-center">
-                  <Smartphone aria-hidden="true" className="size-8 text-[#ff3ea5] motion-safe:animate-pulse" />
-                  <p className="text-base text-[#ffd1ea]">
-                    {shake.supported ? "Agite o celular para passar" : "Passe a batata antes que ela exploda"}
-                  </p>
-                  <GameActions>
-                    {sensorButton}
-                    <GameButton variant={shake.supported ? "special" : "game"} onClick={requestPass}>
-                      <Send /> Passar sem agitar
-                    </GameButton>
-                  </GameActions>
-                </div>
+                <>
+                  <small className="text-center text-sm text-[#c9c4dd]">
+                    {shake.supported ? "Toque na mesa ou agite o celular para passar" : "Toque na mesa para passar"}
+                  </small>
+                  {sensorButton && <GameActions>{sensorButton}</GameActions>}
+                </>
               )}
             </>
           )}
