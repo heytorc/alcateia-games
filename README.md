@@ -14,17 +14,18 @@ Hub de jogos rápidos, mobile-first e instalável como PWA, no estilo "Neon Arca
 - **Reflexo:** sala multiplayer em que o lobo encara o pote vazio; depois de uma espera aleatória (2 a 6 s) o bife aparece e cada jogador toca na tela o mais rápido possível. Tocar antes é largada falsa (2 s de punição) e demorar mais de 1,5 s conta como lento. Vence o menor tempo de reação acumulado, com pódio parcial entre rodadas.
 - **Palavras proibidas:** jogo em sala. A cada rodada a ordem é sorteada e cada jogador recebe uma carta (palavra e proibidas; tabela `taboo_cards` do Supabase, com cópia local), descreve em voz alta e marca quem acertou. Pódio parcial ao fim de cada rodada.
 - **Quem seria mais provável?:** sala multiplayer em que aparece uma pergunta (tabela `words`, jogo `provavel`, com cópia local) e cada um vota em quem da sala combina mais com ela, inclusive em si mesmo. A tela mostra quem já votou, mas não em quem; quando todos votam (ou o anfitrião decide), os votos são revelados. No fim, o placar mostra o mais votado da noite.
+- **Batata quente:** sala multiplayer em que uma bomba com tempo oculto passa de mão em mão. Quem está com a batata (sempre visível) agita o celular, ou toca em "Passar sem agitar", e ela vai para outro jogador da sala, sorteado pelo anfitrião: nunca o portador atual e, com mais de 3 jogadores, nunca o anterior. O tempo da bomba é sorteado pelo anfitrião entre 3 s × N e 8 s × N (N = jogadores) e não aparece na tela de ninguém. Quem explode perde 1 ponto; o anfitrião escolhe de 1 a 20 rodadas no lobby e vence quem somar mais pontos.
 - **Ordem silenciosa:** sala cooperativa (inspirada em The Mind): no nível N cada jogador recebe N cartas de 1 a 100 e o grupo precisa jogá-las em ordem crescente sem conversar; cada um só joga a sua carta mais baixa. Jogar enquanto outro tinha uma menor custa uma das 3 vidas e descarta as cartas menores. O último nível depende do número de jogadores (12 com 2, 10 com 3, 8 com 4 ou mais); o anfitrião distribui as cartas e valida as jogadas. Os jogadores ficam em volta de uma mesa de cartas: tocar na própria carta mais baixa a joga, e ela desliza até o centro; num erro, as cartas da rodada embaralham e reaparecem na ordem certa, com as fora de ordem em neon vermelho.
 
 ## Rua dos jogos
 
-Abaixo do título da tela inicial fica uma rua neon dos anos 80 em pixel art 2.5D (`CityStreet`): céu, horizonte e prédios em camadas de parallax, com um lote por jogo (o Reflexo ainda não tem o seu). Arraste para os lados (ou role na horizontal) para percorrer a rua e toque num lote para abrir o jogo; pelo teclado, Tab passa pelos jogos e a câmera acompanha. A grade de cards continua logo abaixo.
+Abaixo do título da tela inicial fica uma rua neon dos anos 80 em pixel art 2.5D (`CityStreet`): céu, horizonte e prédios em camadas de parallax, com um lote por jogo (o Reflexo e a Batata quente ainda não têm o seu). Arraste para os lados (ou role na horizontal) para percorrer a rua e toque num lote para abrir o jogo; pelo teclado, Tab passa pelos jogos e a câmera acompanha. A grade de cards continua logo abaixo.
 
 ## Perfil e salas
 
 A tela inicial exibe a configuração de perfil até o nome ser definido. Depois disso, nome e avatar ficam disponíveis na navbar e podem ser editados por um diálogo, que também define a transição de página. Além dos avatares sugeridos, o seletor permite escolher emojis personalizados e mantém os últimos 24 emojis únicos usados no armazenamento local.
 
-Os jogos multiplayer (Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Palavras proibidas, Quem seria mais provável? e Ordem silenciosa) usam esse perfil automaticamente ao entrar em uma sala.
+Os jogos multiplayer (Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Batata quente, Palavras proibidas, Quem seria mais provável? e Ordem silenciosa) usam esse perfil automaticamente ao entrar em uma sala.
 
 As salas abertas aparecem na tela de entrada de cada jogo multiplayer enquanto o anfitrião permanece no lobby. A descoberta acontece por Presence no Supabase Realtime (canal `rooms:<jogo>`), sem banco de dados adicional. Uma sala é identificada por um PIN, também aceito na URL (`?pin=`), e o app lembra a última sala para reconectar.
 
@@ -76,7 +77,7 @@ src/
   pages/            HomePage e pages/games/ (um arquivo por jogo)
   components/       Shell, GameHeader, ErrorPage, BottomSheet, NeonSlider, IconCounter, diálogos…; games/ (GameButton, CityStreet, DrawStage, DigitalTimer, PartialPodium, ChannelKnob, JoinRoomDialog, RoomDirectory…); ui/ = shadcn
   hooks/            useMediaQuery, useOnline, useRestoreRoom
-  lib/              store (Zustand), realtime (Supabase), audio, utils (+ testes), cena da rua (`city-scene`), regras do Campo Minado, do Reflexo, do Palavras Proibidas, do Quem seria mais provável? e da Ordem silenciosa
+  lib/              store (Zustand), realtime (Supabase), audio, utils (+ testes), cena da rua (`city-scene`), regras do Campo Minado, do Reflexo, da Batata quente, do Palavras Proibidas, do Quem seria mais provável? e da Ordem silenciosa
   constants/        catálogos: games, palavras do Impostor e da Mega senha (fallback e semente da tabela `words`)
   hooks/            useWords (palavras via Supabase com cache), useOnline, useRestoreRoom, useMediaQuery
 supabase/           words.sql (tabela de palavras com RLS de leitura)
@@ -125,6 +126,7 @@ Sem essas variáveis, os jogos multiplayer exibem a tela "Salas online fora do a
 | Tempo certo | `time-game:<pin>` | `round-start`, `timer-start`, `round-score`, `game-finished`, `room-closed` |
 | Campo minado | `campo-minado:<pin>` | `update_config`, `start_game`, `cell_click`, `turn_timeout`, `forfeit`, `reset_game`, `room-closed` |
 | Reflexo | `reflexo:<pin>` | `update-config`, `round-start`, `round-score`, `podium-show`, `back-to-lobby`, `game-finished`, `room-closed` |
+| Batata quente | `batata:<pin>` | `update-config`, `round-start`, `holder`, `boom`, `game-end`, `back-to-lobby`, `pass-request` (do portador ao anfitrião, fora do log), `room-closed` |
 | Quem seria mais provável? | `provavel:<pin>` | `update-config`, `round-start`, `vote`, `reveal`, `back-to-lobby`, `game-finished`, `room-closed` |
 | Palavras proibidas | `proibidas:<pin>` | `update-config`, `round-start`, `turn-result`, `back-to-lobby`, `game-finished`, `room-closed` |
 | Cofre | `number:<pin>` | `update-config`, `start` (`code`, `startedAt`, `playerIds`, vidas), `guess` (`ms`), `back-to-lobby`, `room-closed` |
@@ -138,6 +140,8 @@ Todos os jogos, exceto a Ordem silenciosa, também trocam `sync-request` e `repl
 
 **Campo minado:** a vez do jogador é destacada (banner, borda rosa pulsando, vibração e som) e a grade dos demais fica esmaecida. A sala pode ligar um tempo por jogada (5 a 60 s, desligado por padrão): ao esgotar, o jogador perde uma vida e a vez passa.
 
+**Batata quente:** o anfitrião é a autoridade: valida o pedido de passe, sorteia o destino e dispara a explosão. O tempo da bomba fica só na memória do anfitrião (não vai em evento nem no log de ressincronização); é sigilo de interface, não anti-trapaça, e se o anfitrião recarregar no meio da rodada o tempo é sorteado de novo no mesmo intervalo. O agito usa `DeviceMotion` (no iOS pede permissão num toque, só em HTTPS), mantém a tela acesa com Wake Lock e tem o botão "Passar sem agitar" como alternativa sempre visível; a vibração só funciona no Android.
+
 **Reflexo:** cada fase (espera, bife, comendo, triste) mostra uma única cena do lobo por vez.
 
 ## Scripts
@@ -149,7 +153,7 @@ npm run build  # build PWA de produção
 npm run preview # serve o build para testar PWA/offline
 ```
 
-Os testes cobrem `src/lib/utils.ts`, as regras do Campo Minado (`src/lib/campo-minado-rules.ts`), do Reflexo (`src/lib/reflexo-rules.ts`), do Palavras proibidas (`src/lib/proibidas-rules.ts`), do Quem seria mais provável? (`src/lib/provavel-rules.ts`) e da Ordem silenciosa (`src/lib/ordem-silenciosa-rules.ts`), além dos catálogos de palavras, cartas e perguntas; a lógica dos jogos e do Realtime é validada manualmente (use duas abas ou dispositivos para o multiplayer).
+Os testes cobrem `src/lib/utils.ts`, as regras do Campo Minado (`src/lib/campo-minado-rules.ts`), do Reflexo (`src/lib/reflexo-rules.ts`), da Batata quente (`src/lib/batata-rules.ts`), do Palavras proibidas (`src/lib/proibidas-rules.ts`), do Quem seria mais provável? (`src/lib/provavel-rules.ts`) e da Ordem silenciosa (`src/lib/ordem-silenciosa-rules.ts`), além dos catálogos de palavras, cartas e perguntas; a lógica dos jogos e do Realtime é validada manualmente (use duas abas ou dispositivos para o multiplayer).
 
 ## Publicação no GitHub Pages
 
