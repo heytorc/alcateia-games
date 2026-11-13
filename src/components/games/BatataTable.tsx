@@ -20,7 +20,7 @@ type BatataTableProps = {
 
 const RADIUS_PERCENT = 38;
 /** A bomba fica neste ponto do caminho do centro até o avatar do portador (1 = em cima do avatar). */
-const BOMB_REACH = 0.6;
+const BOMB_REACH = 0.58;
 /** Pixels do sprite da bomba (16×16): K corpo, S sombra, H brilho, F pavio, Y/O faísca. */
 const BOMB_ROWS = [
   "...........Y....",
@@ -64,7 +64,7 @@ function PixelBomb({ animated }: { animated: boolean }) {
       viewBox="0 0 16 16"
       shapeRendering="crispEdges"
       aria-hidden="true"
-      className="size-10 drop-shadow-[0_0_6px_#ff3ea5] sm:size-12"
+      className="size-12 drop-shadow-[0_0_6px_#ff3ea5] sm:size-14"
       style={{ transformOrigin: "50% 75%" }}
       animate={animated ? { scale: [1, 1.16, 1] } : undefined}
       transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}>
@@ -95,14 +95,14 @@ function Blast() {
     <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 z-20">
       <motion.span
         className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffd23f]"
-        style={{ width: 48, height: 48, boxShadow: "0 0 24px 8px #ff6b35" }}
+        style={{ width: 60, height: 60, boxShadow: "0 0 24px 8px #ff6b35" }}
         initial={{ scale: 0.2, opacity: 1 }}
         animate={{ scale: [0.2, 2.2, 3], opacity: [1, 0.9, 0] }}
         transition={{ duration: 0.75, ease: "easeOut" }}
       />
       <motion.span
         className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-[#ef4444]"
-        style={{ width: 48, height: 48 }}
+        style={{ width: 60, height: 60 }}
         initial={{ scale: 0.4, opacity: 1 }}
         animate={{ scale: [0.4, 3.6], opacity: [1, 0] }}
         transition={{ duration: 0.8, ease: "easeOut", delay: 0.05 }}
@@ -264,7 +264,7 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
   return (
     <motion.div
       // Com a batata, a mesa inteira é o controle de passar: `touch-none` impede que o toque role a página.
-      className={`neon-box relative aspect-square w-full max-w-[290px] select-none rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] sm:max-w-[380px] ${
+      className={`neon-box relative aspect-square w-full max-w-[340px] select-none rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] sm:max-w-[max(340px,min(500px,calc(100dvh_-_300px)))] ${
         onPass ? "cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
       }`}
       role={onPass ? "button" : "group"}
@@ -293,10 +293,10 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
         return (
           <div
             key={player.id}
-            className={`absolute flex w-[76px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center ${exploded ? "z-10" : ""}`}
+            className={`absolute flex w-[88px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center ${exploded ? "z-10" : ""}`}
             style={{ left: `${x}%`, top: `${y}%` }}>
             <motion.span
-              className={`relative flex size-12 items-center justify-center rounded-full border-2 text-2xl ${
+              className={`relative flex size-14 items-center justify-center rounded-full border-2 text-3xl sm:size-16 sm:text-4xl ${
                 exploded
                   ? "border-[#ef4444] bg-[#3a1216]"
                   : aimed
