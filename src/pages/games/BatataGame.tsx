@@ -778,7 +778,7 @@ export function BatataGame() {
     <Shell>
       <main className={roomPageClass}>
         <GameHeader title="Batata quente" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[700px] flex-col items-center gap-6">
+        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[700px] select-none flex-col items-center gap-6">
           <div className="flex w-full max-w-[380px] flex-col items-center gap-3 text-center">
             <span className="text-base text-[#c9c4dd]">Rodada</span>
             <LedSign className="w-full text-center">

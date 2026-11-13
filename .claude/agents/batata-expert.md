@@ -23,6 +23,7 @@ Você é especialista na **Batata Quente** (rota `/batata`). O arquivo fica em `
 - Destino do passe (`passMode`, definido no lobby e repetido no `round-start`): em `random`, nunca o portador atual e, com mais de 3 jogadores, nunca o anterior (`pickNextHolder`); em `aim`, o `to` do pedido vale se estiver na sala e não for o portador (`canPassTo`), inclusive o anterior, e pedido sem `to` é ignorado. A mira (`pickAimTarget`, coordenadas em % da mesa) fica toda em `BatataTable`; o agito só passa no modo `random`. Se o portador sai da sala, `reassignIfGone` sorteia o próximo.
 - Handlers idempotentes: com `meta.replay` não tocam som nem vibram.
 - Quem recebe a batata ignora o agito por `PASS_COOLDOWN_MS`, senão o agito de quem passou repassa na hora. O toque na mesa (`onPass`, `touch-none` para não rolar a página) é obrigatório como alternativa ao agito no modo `random` (iOS sem permissão, desktop, sensor ruim).
+- Segurar na mesa não pode selecionar texto nem abrir o menu do toque longo: a mesa e a seção da rodada são `select-none`, e `BatataTable` bloqueia `mousedown`, `contextmenu`, `dragstart` e `selectstart` (durante a mira). Não troque isso por canvas: a seta é um SVG sobre a mesa.
 - `Wake Lock` e vibração são melhoria: falhas são silenciosas.
 
 ## Como verificar

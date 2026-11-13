@@ -184,6 +184,15 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
     }
   }, [onPass]);
 
+  // Enquanto mira, nenhuma seleção de texto pode começar (nem fora da mesa) e a que existir é limpa.
+  useEffect(() => {
+    if (!aim) return;
+    window.getSelection()?.removeAllRanges();
+    const block = (event: Event) => event.preventDefault();
+    document.addEventListener("selectstart", block);
+    return () => document.removeEventListener("selectstart", block);
+  }, [aim !== null]);
+
   // Um tique no aparelho cada vez que a mira muda de jogador.
   useEffect(() => {
     if (target && "vibrate" in navigator) navigator.vibrate(12);
@@ -255,8 +264,8 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
   return (
     <motion.div
       // Com a batata, a mesa inteira é o controle de passar: `touch-none` impede que o toque role a página.
-      className={`neon-box relative aspect-square w-full max-w-[290px] rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] sm:max-w-[380px] ${
-        onPass ? "cursor-pointer touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
+      className={`neon-box relative aspect-square w-full max-w-[290px] select-none rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] sm:max-w-[380px] ${
+        onPass ? "cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
       }`}
       role={onPass ? "button" : "group"}
       tabIndex={onPass ? 0 : undefined}
@@ -268,6 +277,10 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
           : "Mesa da Batata Quente"
       }
       {...pointerHandlers}
+      // Segurar não pode selecionar texto, abrir o menu do toque longo nem arrastar a mesa como se fosse uma imagem.
+      onMouseDown={onPass ? (event) => event.preventDefault() : undefined}
+      onContextMenu={onPass ? (event) => event.preventDefault() : undefined}
+      onDragStart={(event) => event.preventDefault()}
       onKeyDown={onKeyDown}
       // Estremece a mesa inteira quando alguém explode.
       animate={explodedId && !reduceMotion ? { x: [0, -7, 7, -5, 5, -2, 0] } : { x: 0 }}
