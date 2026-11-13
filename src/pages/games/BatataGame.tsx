@@ -10,13 +10,17 @@ import { Label } from "@/components/ui/label";
 import { playExplosionSound, playSuccessHorn, playTickSound } from "@/lib/audio";
 import {
   applyBoom,
+  canPassTo,
+  DEFAULT_PASS_MODE,
   DEFAULT_ROUNDS,
   drawFuseMs,
   finalRanking,
   MAX_ROUNDS,
   MIN_PLAYERS,
   PASS_COOLDOWN_MS,
+  PASS_MODE_LABELS,
   pickNextHolder,
+  type PassMode,
   type Scores,
 } from "@/lib/batata-rules";
 import { supabase } from "@/lib/realtime";
@@ -42,13 +46,13 @@ import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
 
-type RoundStartPayload = { round: number; totalRounds: number; holder: string; scores: Scores };
+type RoundStartPayload = { round: number; totalRounds: number; holder: string; scores: Scores; passMode?: PassMode };
 type HolderPayload = { holder: string; previous: string };
 type BoomPayload = { holder: string; scores: Scores };
 type EndPayload = { scores: Scores };
 type BatataPresence = { name: string; avatar: string };
 type PlayerMap = Record<string, BatataPresence>;
-type RoomConfig = { roundCount: number };
+type RoomConfig = { roundCount: number; passMode: PassMode };
 type Meta = { replay: boolean };
 
 const roundCountSchema = z.coerce
@@ -65,6 +69,7 @@ export function BatataGame() {
   const [roundCount, setRoundCount] = useState(DEFAULT_ROUNDS);
   const [roundCountInput, setRoundCountInput] = useState(String(DEFAULT_ROUNDS));
   const [roundCountError, setRoundCountError] = useState<string>();
+  const [passMode, setPassMode] = useState<PassMode>(DEFAULT_PASS_MODE);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,8 +131,8 @@ export function BatataGame() {
     if (finished) celebrate();
   }, [finished]);
 
-  const sharedRef = useRef({ isHost, soundEnabled, config: { roundCount } });
-  sharedRef.current = { isHost, soundEnabled, config: { roundCount } };
+  const sharedRef = useRef({ isHost, soundEnabled, config: { roundCount, passMode } });
+  sharedRef.current = { isHost, soundEnabled, config: { roundCount, passMode } };
 
   const vibrate = (pattern: number | number[]) => {
     if ("vibrate" in navigator) navigator.vibrate(pattern);
@@ -151,6 +156,7 @@ export function BatataGame() {
     setRound(payload.round);
     setRoundCount(payload.totalRounds);
     setRoundCountInput(String(payload.totalRounds));
+    setPassMode(payload.passMode ?? DEFAULT_PASS_MODE);
     setHolder(payload.holder);
     setExploded(null);
     setFinished(false);
@@ -231,6 +237,7 @@ export function BatataGame() {
     setRoundCount(config.roundCount);
     setRoundCountInput(String(config.roundCount));
     setRoundCountError(undefined);
+    setPassMode(config.passMode);
   };
 
   /** O anfitrião sorteia o tempo da bomba aqui; ninguém, nem ele, vê o valor. */
@@ -254,10 +261,20 @@ export function BatataGame() {
     void syncRef.current?.send("holder", payload);
   };
 
-  /** Pedido de passe: só o anfitrião sorteia o destino, e só vale se vier de quem segura a batata. */
-  const handlePass = (from: string) => {
+  /**
+   * Pedido de passe, só vale se vier de quem segura a batata. O anfitrião decide o destino: no modo aleatório
+   * sorteia (sem o atual e, com mais de 3 jogadores, sem o anterior); na mira aceita o alvo pedido (`to`) se
+   * ele estiver na sala.
+   */
+  const handlePass = (from: string, to?: string) => {
     if (from !== holderRef.current || roundRef.current === 0 || explodedRef.current || finishedRef.current) return;
-    const next = pickNextHolder(Object.keys(playersRef.current), from, previousHolderRef.current);
+    const ids = Object.keys(playersRef.current);
+    const next =
+      sharedRef.current.config.passMode === "aim"
+        ? to && canPassTo(ids, from, to)
+          ? to
+          : null
+        : pickNextHolder(ids, from, previousHolderRef.current);
     if (next) passTo(next, from);
   };
 
@@ -281,17 +298,24 @@ export function BatataGame() {
   const hostRef = useRef({ explode, handlePass, reassignIfGone, resumeFuse });
   hostRef.current = { explode, handlePass, reassignIfGone, resumeFuse };
 
-  const requestPass = () => {
+  /** Quem segura a batata pede o passe; na mira precisa dizer para quem (`target`). */
+  const requestPass = (target?: string) => {
     if (holderRef.current !== playerId.current || explodedRef.current || finishedRef.current) return;
+    if (sharedRef.current.config.passMode === "aim" && !target) return;
     const now = Date.now();
     if (now - holderSince.current < PASS_COOLDOWN_MS || now - lastPassAt.current < 800) return;
     lastPassAt.current = now;
-    if (sharedRef.current.isHost) handlePass(playerId.current);
+    if (sharedRef.current.isHost) handlePass(playerId.current, target);
     else
-      void channelRef.current?.send({ type: "broadcast", event: "pass-request", payload: { from: playerId.current } });
+      void channelRef.current?.send({
+        type: "broadcast",
+        event: "pass-request",
+        payload: { from: playerId.current, to: target },
+      });
   };
 
-  const shake = useShake(requestPass, joined && playing && selfIsHolder);
+  // O agito sorteia o destino: na mira ele fica desligado, o passe é sempre escolhido.
+  const shake = useShake(requestPass, joined && playing && selfIsHolder && passMode === "random");
   useWakeLock(joined && playing);
 
   const reconnectKey = useRoomWake(channelRef, joined, () => void syncRef.current?.request());
@@ -334,8 +358,8 @@ export function BatataGame() {
       .on("presence", { event: "leave" }, syncLobby);
     sync.attach();
     channel
-      .on("broadcast", { event: "pass-request" }, ({ payload }: { payload: { from: string } }) => {
-        if (sharedRef.current.isHost) hostRef.current.handlePass(payload.from);
+      .on("broadcast", { event: "pass-request" }, ({ payload }: { payload: { from: string; to?: string } }) => {
+        if (sharedRef.current.isHost) hostRef.current.handlePass(payload.from, payload.to);
       })
       .on("broadcast", { event: "room-closed" }, () => {
         sync.clear();
@@ -403,7 +427,7 @@ export function BatataGame() {
   const saveSettings = async () => {
     const count = validateRoundCount();
     if (count === null) return;
-    const next: RoomConfig = { roundCount: count };
+    const next: RoomConfig = { roundCount: count, passMode };
     applyConfig(next);
     setSettingsOpen(false);
     await syncRef.current?.send("update-config", next);
@@ -424,6 +448,7 @@ export function BatataGame() {
     const payload: RoundStartPayload = {
       round: nextRound,
       totalRounds: roundCount,
+      passMode,
       holder: ids[Math.floor(Math.random() * ids.length)] ?? ids[0]!,
       scores: nextRound === 1 ? {} : scoresRef.current,
     };
@@ -490,10 +515,31 @@ export function BatataGame() {
           </small>
         )}
       </div>
+      <div className="my-3 flex w-full flex-wrap items-center justify-between gap-2 text-base font-bold text-[#c2b9d1]">
+        <span>Como passar a bomba</span>
+        <div className="flex w-full overflow-hidden rounded-md">
+          {(["random", "aim"] as const).map((mode) => (
+            <GameButton
+              key={mode}
+              size="sm"
+              className="min-w-0 flex-1 whitespace-normal rounded-none p-8"
+              variant={passMode === mode ? "game" : "special"}
+              type="button"
+              onClick={() => setPassMode(mode)}>
+              {PASS_MODE_LABELS[mode]}
+            </GameButton>
+          ))}
+        </div>
+        <small className="w-full text-xs font-normal text-[#9b97b2]">
+          {passMode === "random"
+            ? "Um toque na mesa ou um agito passa a bomba para alguém sorteado."
+            : "Segure na mesa, mire a seta em um jogador e solte para lançar a bomba."}
+        </small>
+      </div>
     </div>
   );
 
-  const sensorButton = shake.needsPermission && (
+  const sensorButton = passMode === "random" && shake.needsPermission && (
     <GameButton variant="info" onClick={() => void shake.requestPermission()}>
       <Smartphone /> Ativar agito
     </GameButton>
@@ -661,11 +707,16 @@ export function BatataGame() {
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
             <h2 className={roomHeadingClass}>Alcateia reunida</h2>
             <WolfFieldLobby players={roster} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[260px] grid-cols-1 gap-2">
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Rodadas</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{roundCount}</dd>
-              </div>
+            <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
+              {[
+                ["Rodadas", String(roundCount)],
+                ["Passe", PASS_MODE_LABELS[passMode]],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
+                  <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
+                  <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
+                </div>
+              ))}
             </dl>
             {isHost ? (
               <GameActions>
@@ -683,7 +734,7 @@ export function BatataGame() {
             {isHost && playerIds.length < MIN_PLAYERS && (
               <small className="text-xs text-[#bcb5cf]">Chame pelo menos mais um jogador para começar.</small>
             )}
-            {(shake.denied || shake.insecure) && (
+            {passMode === "random" && (shake.denied || shake.insecure) && (
               <small className="text-xs text-[#bcb5cf]">
                 {shake.insecure
                   ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata."
@@ -740,6 +791,7 @@ export function BatataGame() {
             holderId={holder}
             explodedId={exploded}
             scores={scores}
+            passMode={passMode}
             onPass={selfIsHolder && exploded === null ? requestPass : undefined}
           />
           {exploded !== null ? (
@@ -788,7 +840,11 @@ export function BatataGame() {
               {selfIsHolder && (
                 <>
                   <small className="text-center text-sm text-[#c9c4dd]">
-                    {shake.supported ? "Toque na mesa ou agite o celular para passar" : "Toque na mesa para passar"}
+                    {passMode === "aim"
+                      ? "Segure na mesa, mire em um jogador e solte para lançar a bomba"
+                      : shake.supported
+                        ? "Toque na mesa ou agite o celular para passar"
+                        : "Toque na mesa para passar"}
                   </small>
                   {sensorButton && <GameActions>{sensorButton}</GameActions>}
                 </>

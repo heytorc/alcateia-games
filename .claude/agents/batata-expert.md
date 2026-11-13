@@ -14,16 +14,16 @@ Você é especialista na **Batata Quente** (rota `/batata`). O arquivo fica em `
 
 ## Protocolo (canal `batata:<pin>`)
 - **Presence:** `{name, avatar, pin}`.
-- **Broadcast:** `update-config {roundCount}` · `round-start {round, totalRounds, holder, scores}` · `holder {holder, previous}` · `boom {holder, scores}` · `game-end {scores}` · `back-to-lobby` · `room-closed`. `pass-request {from}` vai do portador ao anfitrião e **não** entra no log.
+- **Broadcast:** `update-config {roundCount, passMode}` · `round-start {round, totalRounds, holder, scores, passMode}` · `holder {holder, previous}` · `boom {holder, scores}` · `game-end {scores}` · `back-to-lobby` · `room-closed`. `pass-request {from, to?}` vai do portador ao anfitrião e **não** entra no log.
 - `resetEvents`: `round-start` e `back-to-lobby`. O placar viaja em `round-start`/`boom`/`game-end` porque o log recomeça a cada rodada.
 
 ## Invariantes
 - O anfitrião é a autoridade: valida que `pass-request.from` é o portador, sorteia o destino e dispara a explosão. Nunca excluir a si mesmo do sorteio por ser anfitrião; ele processa o próprio passe localmente (o Realtime não devolve o próprio broadcast).
 - O tempo da bomba (`fuseTimer`) vive só numa ref do anfitrião: não vai para estado, tela, payload nem log. Ao recarregar no meio da rodada, `resumeFuse` sorteia outro tempo dentro do mesmo intervalo. Isso esconde o tempo só na interface; o console do anfitrião o revela e não há anti-trapaça (ver CLAUDE.md).
-- Destino do passe: nunca o portador atual; com mais de 3 jogadores, nunca o anterior (`pickNextHolder`). Se o portador sai da sala, `reassignIfGone` passa a batata adiante.
+- Destino do passe (`passMode`, definido no lobby e repetido no `round-start`): em `random`, nunca o portador atual e, com mais de 3 jogadores, nunca o anterior (`pickNextHolder`); em `aim`, o `to` do pedido vale se estiver na sala e não for o portador (`canPassTo`), inclusive o anterior, e pedido sem `to` é ignorado. A mira (`pickAimTarget`, coordenadas em % da mesa) fica toda em `BatataTable`; o agito só passa no modo `random`. Se o portador sai da sala, `reassignIfGone` sorteia o próximo.
 - Handlers idempotentes: com `meta.replay` não tocam som nem vibram.
-- Quem recebe a batata ignora o agito por `PASS_COOLDOWN_MS`, senão o agito de quem passou repassa na hora. O toque na mesa (`onPass`, `touch-none` para não rolar a página) é obrigatório como alternativa ao agito (iOS sem permissão, desktop, sensor ruim).
+- Quem recebe a batata ignora o agito por `PASS_COOLDOWN_MS`, senão o agito de quem passou repassa na hora. O toque na mesa (`onPass`, `touch-none` para não rolar a página) é obrigatório como alternativa ao agito no modo `random` (iOS sem permissão, desktop, sensor ruim).
 - `Wake Lock` e vibração são melhoria: falhas são silenciosas.
 
 ## Como verificar
-Duas ou mais abas na mesma sala (o agito só em celular real; no desktop clique na mesa): criar sala com N rodadas, iniciar, passar a batata, conferir o destino, a explosão após o mínimo de 3 s × N, o placar, o pódio final, reload do anfitrião e de um convidado no meio da rodada, encerrar a sala. `npm run lint && npm test`.
+Duas ou mais abas na mesma sala (o agito só em celular real; no desktop clique na mesa; para a mira, simule `pointerdown`/`pointermove`/`pointerup` na mesa ou arraste com o mouse; a bomba dura no mínimo 3 s × N, então teste com a rodada recém-iniciada): criar sala com N rodadas, iniciar, passar a batata, conferir o destino, a explosão após o mínimo de 3 s × N, o placar, o pódio final, reload do anfitrião e de um convidado no meio da rodada, encerrar a sala. `npm run lint && npm test`.

@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
+import type { PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { Scores } from "@/lib/batata-rules";
+import { pickAimTarget, type PassMode, type Point, type Scores } from "@/lib/batata-rules";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 
 type BatataTableProps = {
@@ -10,8 +12,10 @@ type BatataTableProps = {
   /** Quem explodiu: a bomba some e o avatar explode. */
   explodedId: string | null;
   scores: Scores;
-  /** Presente só para quem segura a batata: tocar na mesa passa a bomba. */
-  onPass?: () => void;
+  /** Como a bomba passa: toque na mesa (`random`) ou segurar, mirar e soltar em um jogador (`aim`). */
+  passMode?: PassMode;
+  /** Presente só para quem segura a batata. Na mira, recebe o id do jogador escolhido. */
+  onPass?: (targetId?: string) => void;
 };
 
 const RADIUS_PERCENT = 38;
@@ -117,52 +121,161 @@ function Blast() {
   );
 }
 
+/** Seta da mira: da bomba até o dedo ou, com alvo, até o jogador mirado. Coordenadas em % da mesa (viewBox 100). */
+function AimArrow({ from, to, locked }: { from: Point; to: Point; locked: boolean }) {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const base = { x: to.x - cos * 4.5, y: to.y - sin * 4.5 };
+  const color = locked ? "#22d3ee" : "#ff3ea5";
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[5] size-full"
+      style={{ filter: `drop-shadow(0 0 2px ${color})` }}>
+      <line
+        x1={from.x}
+        y1={from.y}
+        x2={base.x}
+        y2={base.y}
+        stroke={color}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeDasharray={locked ? undefined : "3 2.4"}
+      />
+      <polygon
+        fill={color}
+        points={`${to.x},${to.y} ${base.x - sin * 2.8},${base.y + cos * 2.8} ${base.x + sin * 2.8},${base.y - cos * 2.8}`}
+      />
+    </svg>
+  );
+}
+
 /** Mesa da Batata Quente: os jogadores em roda (mesma ordem em todos os aparelhos) e a bomba junto ao portador. */
-export function BatataTable({ players, selfId, holderId, explodedId, scores, onPass }: BatataTableProps) {
+export function BatataTable({ players, selfId, holderId, explodedId, scores, passMode = "random", onPass }: BatataTableProps) {
   const reduceMotion = useReducedMotion();
+  const [aim, setAim] = useState<Point | null>(null);
+  const [keyTarget, setKeyTarget] = useState<string | null>(null);
   const ring = [...players].sort((a, b) => a.id.localeCompare(b.id));
   const slots = ring.map((player, index) => {
     const angle = (-90 + (360 * index) / ring.length) * (Math.PI / 180);
     return { player, x: 50 + RADIUS_PERCENT * Math.cos(angle), y: 50 + RADIUS_PERCENT * Math.sin(angle) };
   });
   const holderSlot = holderId && !explodedId ? slots.find((slot) => slot.player.id === holderId) : undefined;
-  const bomb = holderSlot && {
-    left: `${50 + (holderSlot.x - 50) * BOMB_REACH}%`,
-    top: `${50 + (holderSlot.y - 50) * BOMB_REACH}%`,
+  const origin: Point | undefined = holderSlot && {
+    x: 50 + (holderSlot.x - 50) * BOMB_REACH,
+    y: 50 + (holderSlot.y - 50) * BOMB_REACH,
   };
+  const bomb = origin && { left: `${origin.x}%`, top: `${origin.y}%` };
+
+  const aimMode = Boolean(onPass) && passMode === "aim";
+  const candidates = slots.filter((slot) => slot.player.id !== holderId).map(({ player, x, y }) => ({ id: player.id, x, y }));
+  const pointerTarget = aim && origin ? pickAimTarget(origin, aim, candidates) : null;
+  const target = aimMode ? (aim ? pointerTarget : keyTarget) : null;
+  const targetSlot = target ? candidates.find((candidate) => candidate.id === target) : undefined;
+  const arrowTo = targetSlot ?? aim ?? undefined;
+
+  // Perdeu a batata (ou a rodada acabou): cancela qualquer mira em andamento.
+  useEffect(() => {
+    if (!onPass) {
+      setAim(null);
+      setKeyTarget(null);
+    }
+  }, [onPass]);
+
+  // Um tique no aparelho cada vez que a mira muda de jogador.
+  useEffect(() => {
+    if (target && "vibrate" in navigator) navigator.vibrate(12);
+  }, [target]);
+
+  const toPoint = (event: PointerEvent<HTMLElement>): Point => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 };
+  };
+
+  const pointerHandlers = !onPass
+    ? {}
+    : aimMode
+      ? {
+          onPointerDown: (event: PointerEvent<HTMLElement>) => {
+            event.preventDefault();
+            try {
+              // Mantém o arrasto mesmo quando o dedo sai da mesa.
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // Sem captura a mira ainda funciona dentro da mesa.
+            }
+            setKeyTarget(null);
+            setAim(toPoint(event));
+          },
+          onPointerMove: (event: PointerEvent<HTMLElement>) => {
+            if (aim) setAim(toPoint(event));
+          },
+          onPointerUp: (event: PointerEvent<HTMLElement>) => {
+            if (!aim) return;
+            const released = origin ? pickAimTarget(origin, toPoint(event), candidates) : null;
+            setAim(null);
+            if (released) onPass(released);
+          },
+          onPointerCancel: () => setAim(null),
+        }
+      : {
+          onPointerDown: (event: PointerEvent<HTMLElement>) => {
+            event.preventDefault();
+            onPass();
+          },
+        };
+
+  const onKeyDown = !onPass
+    ? undefined
+    : (event: React.KeyboardEvent<HTMLElement>) => {
+        if (!aimMode) {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          if (!event.repeat) onPass();
+          return;
+        }
+        const index = candidates.findIndex((candidate) => candidate.id === keyTarget);
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          event.preventDefault();
+          setKeyTarget(candidates[(index + 1) % candidates.length]?.id ?? null);
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setKeyTarget(candidates[(index - 1 + candidates.length) % candidates.length]?.id ?? null);
+        } else if (event.key === "Escape") {
+          setKeyTarget(null);
+        } else if ((event.key === "Enter" || event.key === " ") && keyTarget) {
+          event.preventDefault();
+          if (!event.repeat) onPass(keyTarget);
+          setKeyTarget(null);
+        }
+      };
 
   return (
     <motion.div
-      // Com a batata, a mesa inteira é o botão de passar: `touch-none` impede que o toque role a página.
+      // Com a batata, a mesa inteira é o controle de passar: `touch-none` impede que o toque role a página.
       className={`neon-box relative aspect-square w-full max-w-[290px] rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] sm:max-w-[380px] ${
         onPass ? "cursor-pointer touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
       }`}
       role={onPass ? "button" : "group"}
       tabIndex={onPass ? 0 : undefined}
-      aria-label={onPass ? "Toque na mesa para passar a batata" : "Mesa da Batata Quente"}
-      onPointerDown={
+      aria-label={
         onPass
-          ? (event) => {
-              event.preventDefault();
-              onPass();
-            }
-          : undefined
+          ? aimMode
+            ? "Segure na mesa, mire em um jogador e solte para lançar a bomba. Pelo teclado, use as setas e Enter."
+            : "Toque na mesa para passar a batata"
+          : "Mesa da Batata Quente"
       }
-      onKeyDown={
-        onPass
-          ? (event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              event.preventDefault();
-              if (!event.repeat) onPass();
-            }
-          : undefined
-      }
+      {...pointerHandlers}
+      onKeyDown={onKeyDown}
       // Estremece a mesa inteira quando alguém explode.
       animate={explodedId && !reduceMotion ? { x: [0, -7, 7, -5, 5, -2, 0] } : { x: 0 }}
       transition={{ duration: 0.45 }}>
       {slots.map(({ player, x, y }) => {
         const holding = player.id === holderId && !explodedId;
         const exploded = player.id === explodedId;
+        const aimed = player.id === target;
         const score = scores[player.id] ?? 0;
         return (
           <div
@@ -173,12 +286,18 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, onP
               className={`relative flex size-12 items-center justify-center rounded-full border-2 text-2xl ${
                 exploded
                   ? "border-[#ef4444] bg-[#3a1216]"
-                  : holding
-                    ? "border-[#ff3ea5] bg-[#3a1030]"
-                    : "border-[#6d5fa0] bg-[#1f1830]"
+                  : aimed
+                    ? "border-[#22d3ee] bg-[#0c2b36]"
+                    : holding
+                      ? "border-[#ff3ea5] bg-[#3a1030]"
+                      : "border-[#6d5fa0] bg-[#1f1830]"
               }`}
-              animate={exploded && !reduceMotion ? { scale: [1, 1.5, 0.7, 1], rotate: [0, -14, 10, 0] } : undefined}
-              transition={{ duration: 0.6, ease: "easeOut" }}>
+              animate={
+                exploded && !reduceMotion
+                  ? { scale: [1, 1.5, 0.7, 1], rotate: [0, -14, 10, 0] }
+                  : { scale: aimed && !reduceMotion ? 1.2 : 1 }
+              }
+              transition={{ duration: exploded ? 0.6 : 0.15, ease: "easeOut" }}>
               <span className={exploded ? "opacity-60 grayscale" : undefined}>{player.avatar}</span>
               {exploded && !reduceMotion && <Blast />}
             </motion.span>
@@ -189,10 +308,13 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, onP
             <span className={`text-[11px] leading-none ${score < 0 ? "text-[#fca5a5]" : "text-[#a99fc4]"}`}>
               {score} pt{Math.abs(score) === 1 ? "" : "s"}
             </span>
-            <span className="sr-only">{exploded ? "Explodiu" : holding ? "Está com a batata" : "Aguardando"}</span>
+            <span className="sr-only">
+              {exploded ? "Explodiu" : holding ? "Está com a batata" : aimed ? "Mirado" : "Aguardando"}
+            </span>
           </div>
         );
       })}
+      {aimMode && origin && arrowTo && <AimArrow from={origin} to={arrowTo} locked={Boolean(targetSlot)} />}
       <AnimatePresence>
         {bomb && (
           <motion.div

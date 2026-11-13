@@ -15,6 +15,11 @@ export const SHAKE_DEBOUNCE_MS = 500;
 
 const GRAVITY = 9.81;
 
+/** Como a batata passa: `random` (toque ou agito, o anfitrião sorteia) ou `aim` (segurar, mirar e soltar em um jogador). */
+export type PassMode = "random" | "aim";
+export const DEFAULT_PASS_MODE: PassMode = "random";
+export const PASS_MODE_LABELS: Record<PassMode, string> = { random: "Aleatório", aim: "Com mira" };
+
 /** Pontos por jogador; quem não aparece no mapa tem 0. */
 export type Scores = Record<string, number>;
 
@@ -64,4 +69,46 @@ export function isShake(
   { threshold = SHAKE_THRESHOLD, debounceMs = SHAKE_DEBOUNCE_MS } = {},
 ) {
   return magnitude >= threshold && now - lastShakeAt >= debounceMs;
+}
+
+/** Na mira vale qualquer jogador da sala, menos o próprio portador. */
+export function canPassTo(ids: string[], current: string, target: string) {
+  return target !== current && ids.includes(target);
+}
+
+export type Point = { x: number; y: number };
+export type AimCandidate = Point & { id: string };
+
+/** Coordenadas da mira em % da mesa (quadrada, então x e y têm a mesma escala). */
+export const AIM_HIT_RADIUS = 10;
+export const AIM_MIN_DRAG = 6;
+export const AIM_MAX_ANGLE_DEG = 30;
+
+/**
+ * Alvo da mira: o jogador sob o dedo ou, sem ninguém sob ele, o mais alinhado com a direção do arrasto
+ * (a partir da bomba, `origin`) dentro de `AIM_MAX_ANGLE_DEG`. Arrasto curto demais não mira ninguém.
+ */
+export function pickAimTarget(origin: Point, pointer: Point, candidates: AimCandidate[]): string | null {
+  let closest: { id: string; distance: number } | null = null;
+  for (const candidate of candidates) {
+    const distance = Math.hypot(candidate.x - pointer.x, candidate.y - pointer.y);
+    if (distance <= AIM_HIT_RADIUS && (!closest || distance < closest.distance)) closest = { id: candidate.id, distance };
+  }
+  if (closest) return closest.id;
+
+  const dragX = pointer.x - origin.x;
+  const dragY = pointer.y - origin.y;
+  const dragLength = Math.hypot(dragX, dragY);
+  if (dragLength < AIM_MIN_DRAG) return null;
+  let best: { id: string; angle: number } | null = null;
+  for (const candidate of candidates) {
+    const toX = candidate.x - origin.x;
+    const toY = candidate.y - origin.y;
+    const toLength = Math.hypot(toX, toY);
+    if (toLength === 0) continue;
+    const cos = Math.max(-1, Math.min(1, (toX * dragX + toY * dragY) / (toLength * dragLength)));
+    const angle = (Math.acos(cos) * 180) / Math.PI;
+    if (angle <= AIM_MAX_ANGLE_DEG && (!best || angle < best.angle)) best = { id: candidate.id, angle };
+  }
+  return best?.id ?? null;
 }

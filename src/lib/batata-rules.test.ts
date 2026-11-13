@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBoom,
+  canPassTo,
   drawFuseMs,
   finalRanking,
   isShake,
   MAX_FUSE_PER_PLAYER_MS,
   MIN_FUSE_PER_PLAYER_MS,
+  pickAimTarget,
   pickNextHolder,
   SHAKE_THRESHOLD,
   shakeMagnitude,
@@ -87,5 +89,41 @@ describe("isShake", () => {
   it("o aparelho parado não passa de 0 de intensidade", () => {
     expect(shakeMagnitude(0, 0, 9.81)).toBeCloseTo(0);
     expect(shakeMagnitude(0, 0, 30)).toBeGreaterThan(SHAKE_THRESHOLD);
+  });
+});
+
+describe("canPassTo", () => {
+  it("aceita qualquer jogador da sala, inclusive o anterior", () => {
+    expect(canPassTo(["a", "b", "c", "d"], "a", "b")).toBe(true);
+  });
+
+  it("recusa o próprio portador e quem não está na sala", () => {
+    expect(canPassTo(["a", "b"], "a", "a")).toBe(false);
+    expect(canPassTo(["a", "b"], "a", "z")).toBe(false);
+  });
+});
+
+describe("pickAimTarget", () => {
+  const origin = { x: 50, y: 70 };
+  const candidates = [
+    { id: "norte", x: 50, y: 12 },
+    { id: "leste", x: 88, y: 50 },
+    { id: "oeste", x: 12, y: 50 },
+  ];
+
+  it("escolhe quem está sob o dedo", () => {
+    expect(pickAimTarget(origin, { x: 86, y: 52 }, candidates)).toBe("leste");
+  });
+
+  it("sem ninguém sob o dedo, escolhe o mais alinhado com o arrasto", () => {
+    expect(pickAimTarget(origin, { x: 50, y: 40 }, candidates)).toBe("norte");
+  });
+
+  it("ignora quem está fora do cone de mira", () => {
+    expect(pickAimTarget(origin, { x: 80, y: 85 }, candidates)).toBeNull();
+  });
+
+  it("arrasto curto demais não mira ninguém", () => {
+    expect(pickAimTarget(origin, { x: 51, y: 68 }, candidates)).toBeNull();
   });
 });
