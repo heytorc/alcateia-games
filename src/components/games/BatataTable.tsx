@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { pickAimTarget, type PassMode, type Point, type Scores } from "@/lib/batata-rules";
+import { pickAimTarget, type PassMode, type Point } from "@/lib/batata-rules";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 
 type BatataTableProps = {
@@ -11,7 +11,6 @@ type BatataTableProps = {
   holderId: string | null;
   /** Quem explodiu: a bomba some e o avatar explode. */
   explodedId: string | null;
-  scores: Scores;
   /** Como a bomba passa: toque na mesa (`random`) ou segurar, mirar e soltar em um jogador (`aim`). */
   passMode?: PassMode;
   /** Presente só para quem segura a batata. Na mira, recebe o id do jogador escolhido. */
@@ -153,7 +152,7 @@ function AimArrow({ from, to, locked }: { from: Point; to: Point; locked: boolea
 }
 
 /** Mesa da Batata Quente: os jogadores em roda (mesma ordem em todos os aparelhos) e a bomba junto ao portador. */
-export function BatataTable({ players, selfId, holderId, explodedId, scores, passMode = "random", onPass }: BatataTableProps) {
+export function BatataTable({ players, selfId, holderId, explodedId, passMode = "random", onPass }: BatataTableProps) {
   const reduceMotion = useReducedMotion();
   const [aim, setAim] = useState<Point | null>(null);
   const [keyTarget, setKeyTarget] = useState<string | null>(null);
@@ -289,7 +288,6 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
         const holding = player.id === holderId && !explodedId;
         const exploded = player.id === explodedId;
         const aimed = player.id === target;
-        const score = scores[player.id] ?? 0;
         return (
           <div
             key={player.id}
@@ -317,9 +315,6 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores, pas
             <span className="w-full truncate text-[11px] leading-tight text-[#e9e4f5]">
               {player.name}
               {player.id === selfId && <span className="text-[#22d3ee]"> (você)</span>}
-            </span>
-            <span className={`text-[11px] leading-none ${score < 0 ? "text-[#fca5a5]" : "text-[#a99fc4]"}`}>
-              {score} pt{Math.abs(score) === 1 ? "" : "s"}
             </span>
             <span className="sr-only">
               {exploded ? "Explodiu" : holding ? "Está com a batata" : aimed ? "Mirado" : "Aguardando"}

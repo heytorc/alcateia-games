@@ -790,7 +790,6 @@ export function BatataGame() {
             selfId={playerId.current}
             holderId={holder}
             explodedId={exploded}
-            scores={scores}
             passMode={passMode}
             onPass={selfIsHolder && exploded === null ? requestPass : undefined}
           />
