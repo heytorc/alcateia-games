@@ -16,8 +16,12 @@ const needsPermission = () =>
  */
 export function useShake(onShake: () => void, enabled: boolean) {
   const [permission, setPermission] = useState<MotionPermission>(() => (needsPermission() ? "prompt" : "granted"));
+  /** Só vira verdadeiro quando o aparelho entrega leituras reais (no http do iOS e no desktop elas nunca chegam). */
+  const [receiving, setReceiving] = useState(false);
   const onShakeRef = useRef(onShake);
   onShakeRef.current = onShake;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const lastShakeAt = useRef(Number.NEGATIVE_INFINITY);
 
   const requestPermission = useCallback(async () => {
@@ -30,11 +34,14 @@ export function useShake(onShake: () => void, enabled: boolean) {
     }
   }, []);
 
+  // A escuta fica ligada assim que o sensor é liberado, para saber se ele funciona antes de a batata chegar.
   useEffect(() => {
-    if (!enabled || permission !== "granted" || !hasMotion()) return;
+    if (permission !== "granted" || !hasMotion()) return;
     const onMotion = (event: DeviceMotionEvent) => {
       const accel = event.accelerationIncludingGravity;
       if (!accel || accel.x === null || accel.y === null || accel.z === null) return;
+      setReceiving(true);
+      if (!enabledRef.current) return;
       const now = performance.now();
       if (!isShake(shakeMagnitude(accel.x, accel.y, accel.z), now, lastShakeAt.current)) return;
       lastShakeAt.current = now;
@@ -42,10 +49,12 @@ export function useShake(onShake: () => void, enabled: boolean) {
     };
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
-  }, [enabled, permission]);
+  }, [permission]);
 
   return {
-    supported: hasMotion() && permission === "granted",
+    supported: receiving,
+    /** O iOS só libera o sensor em HTTPS (ou localhost); em http pela rede local ele não responde. */
+    insecure: typeof window !== "undefined" && !window.isSecureContext,
     needsPermission: needsPermission() && permission === "prompt",
     denied: permission === "denied",
     requestPermission,

@@ -10,7 +10,7 @@ export const MIN_PLAYERS = 2;
 /** Quem acabou de receber a batata ignora o agito por este tempo (o agito de quem passou ainda não parou). */
 export const PASS_COOLDOWN_MS = 1_000;
 /** Desvio da aceleração em relação à gravidade (m/s²) que conta como agito. */
-export const SHAKE_THRESHOLD = 12;
+export const SHAKE_THRESHOLD = 8;
 export const SHAKE_DEBOUNCE_MS = 500;
 
 const GRAVITY = 9.81;

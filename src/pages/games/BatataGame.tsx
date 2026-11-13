@@ -683,8 +683,12 @@ export function BatataGame() {
             {isHost && playerIds.length < MIN_PLAYERS && (
               <small className="text-xs text-[#bcb5cf]">Chame pelo menos mais um jogador para começar.</small>
             )}
-            {shake.denied && (
-              <small className="text-xs text-[#bcb5cf]">Sensor bloqueado: use o botão para passar a batata.</small>
+            {(shake.denied || shake.insecure) && (
+              <small className="text-xs text-[#bcb5cf]">
+                {shake.insecure
+                  ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata."
+                  : "Sensor bloqueado: use o botão para passar a batata."}
+              </small>
             )}
             <RoomDirectory
               game="batata"

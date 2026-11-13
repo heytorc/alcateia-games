@@ -7,6 +7,7 @@ import {
   MAX_FUSE_PER_PLAYER_MS,
   MIN_FUSE_PER_PLAYER_MS,
   pickNextHolder,
+  SHAKE_THRESHOLD,
   shakeMagnitude,
 } from "./batata-rules";
 
@@ -85,6 +86,6 @@ describe("isShake", () => {
 
   it("o aparelho parado não passa de 0 de intensidade", () => {
     expect(shakeMagnitude(0, 0, 9.81)).toBeCloseTo(0);
-    expect(shakeMagnitude(0, 0, 30)).toBeGreaterThan(12);
+    expect(shakeMagnitude(0, 0, 30)).toBeGreaterThan(SHAKE_THRESHOLD);
   });
 });
