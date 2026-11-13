@@ -722,59 +722,7 @@ export function BatataGame() {
       </Shell>
     );
 
-  if (exploded !== null)
-    return (
-      <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Batata quente" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[560px] flex-col items-center gap-6">
-            <div className="text-center">
-              <Badge variant="outline" className="mb-3">
-                RODADA {round}/{roundCount}
-              </Badge>
-              <h2 aria-live="assertive" className="font-heading text-[28px] font-bold text-[#fca5a5]">
-                {exploded === playerId.current ? "Você explodiu" : `${nameOf(exploded)} explodiu`}
-              </h2>
-            </div>
-            <BatataTable
-              players={roster}
-              selfId={playerId.current}
-              holderId={null}
-              explodedId={exploded}
-              scores={scores}
-            />
-            <PartialPodium
-              players={roster.map((player) => ({
-                id: player.id,
-                name: player.name,
-                avatar: player.avatar,
-                excessMs: scores[player.id] ?? 0,
-              }))}
-              previousOrder={previousOrder}
-              selfId={playerId.current}
-              higherIsBetter
-              format={formatPoints}
-            />
-            {isHost ? (
-              <GameActions>
-                {round < roundCount ? (
-                  <GameButton variant="game" disabled={playerIds.length < MIN_PLAYERS} onClick={() => startRound(round + 1)}>
-                    <SkipForward /> Próxima rodada
-                  </GameButton>
-                ) : (
-                  <GameButton variant="warning" onClick={finishGame}>
-                    <Trophy /> Ver pódio
-                  </GameButton>
-                )}
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião continuar.</p>
-            )}
-          </section>
-        </main>
-      </Shell>
-    );
-
+  // Jogo e explosão ficam no mesmo trecho para a mesa continuar montada: a bomba explode no avatar em que estava.
   return (
     <Shell>
       <main className={roomPageClass}>
@@ -790,25 +738,67 @@ export function BatataGame() {
             players={roster}
             selfId={playerId.current}
             holderId={holder}
-            explodedId={null}
+            explodedId={exploded}
             scores={scores}
           />
-          <p aria-live="polite" className="min-h-8 font-game-pixel text-xl text-[#ffd1ea]">
-            {selfIsHolder ? "A batata está com você" : `${nameOf(holder)} está com a batata`}
-          </p>
-          {selfIsHolder && (
-            <div className="flex w-full max-w-[380px] flex-col items-center gap-3 rounded-md border border-[#ff3ea5] p-4 text-center">
-              <Smartphone aria-hidden="true" className="size-8 text-[#ff3ea5] motion-safe:animate-pulse" />
-              <p className="text-base text-[#ffd1ea]">
-                {shake.supported ? "Agite o celular para passar" : "Passe a batata antes que ela exploda"}
+          {exploded !== null ? (
+            <>
+              <h2 aria-live="assertive" className="font-heading text-[28px] font-bold text-[#fca5a5]">
+                {exploded === playerId.current ? "Você explodiu" : `${nameOf(exploded)} explodiu`}
+              </h2>
+              <div className="w-full max-w-[560px]">
+                <PartialPodium
+                  players={roster.map((player) => ({
+                    id: player.id,
+                    name: player.name,
+                    avatar: player.avatar,
+                    excessMs: scores[player.id] ?? 0,
+                  }))}
+                  previousOrder={previousOrder}
+                  selfId={playerId.current}
+                  higherIsBetter
+                  format={formatPoints}
+                />
+              </div>
+              {isHost ? (
+                <GameActions>
+                  {round < roundCount ? (
+                    <GameButton
+                      variant="game"
+                      disabled={playerIds.length < MIN_PLAYERS}
+                      onClick={() => startRound(round + 1)}>
+                      <SkipForward /> Próxima rodada
+                    </GameButton>
+                  ) : (
+                    <GameButton variant="warning" onClick={finishGame}>
+                      <Trophy /> Ver pódio
+                    </GameButton>
+                  )}
+                </GameActions>
+              ) : (
+                <p className={roomDescriptionClass}>Aguarde o anfitrião continuar.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <p aria-live="polite" className="min-h-8 font-game-pixel text-xl text-[#ffd1ea]">
+                {selfIsHolder ? "A batata está com você" : `${nameOf(holder)} está com a batata`}
               </p>
-              <GameActions>
-                {sensorButton}
-                <GameButton variant={shake.supported ? "special" : "game"} onClick={requestPass}>
-                  <Send /> Passar sem agitar
-                </GameButton>
-              </GameActions>
-            </div>
+              {selfIsHolder && (
+                <div className="flex w-full max-w-[380px] flex-col items-center gap-3 rounded-md border border-[#ff3ea5] p-4 text-center">
+                  <Smartphone aria-hidden="true" className="size-8 text-[#ff3ea5] motion-safe:animate-pulse" />
+                  <p className="text-base text-[#ffd1ea]">
+                    {shake.supported ? "Agite o celular para passar" : "Passe a batata antes que ela exploda"}
+                  </p>
+                  <GameActions>
+                    {sensorButton}
+                    <GameButton variant={shake.supported ? "special" : "game"} onClick={requestPass}>
+                      <Send /> Passar sem agitar
+                    </GameButton>
+                  </GameActions>
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>

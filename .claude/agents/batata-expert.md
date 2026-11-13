@@ -8,7 +8,7 @@ Você é especialista na **Batata Quente** (rota `/batata`). O arquivo fica em `
 ## Arquivos-chave
 - `src/pages/games/BatataGame.tsx`: lobby (rodadas, 1–20, Zod), rodada com `BatataTable`, tela de explosão com `PartialPodium` (`higherIsBetter`) e pódio final.
 - `src/lib/batata-rules.ts` (+ testes): `drawFuseMs` (3 s × N a 8 s × N), `pickNextHolder`, `applyBoom`, `finalRanking`, `isShake`/`shakeMagnitude` e as constantes (`PASS_COOLDOWN_MS`, `SHAKE_THRESHOLD`…).
-- `src/components/games/BatataTable.tsx`: jogadores em roda (ordenados por id, igual em todos os aparelhos), bomba ou fogo no centro, portador em rosa.
+- `src/components/games/BatataTable.tsx`: jogadores em roda (ordenados por id, igual em todos os aparelhos), bomba `PixelBomb` (sprite 16×16 que "respira") junto ao avatar do portador, que desliza até o novo portador a cada passe; na explosão a bomba some e o avatar explode (`Blast`). A tela de jogo e a de explosão são o mesmo trecho em `BatataGame`, para a mesa não remontar e a explosão ocorrer onde a bomba estava. Sem animação com `prefers-reduced-motion`.
 - `src/hooks/useShake.ts` (`devicemotion`, permissão no iOS) e `src/hooks/useWakeLock.ts` (tela acesa durante a rodada).
 - `public/icons/games/batata.svg`. O jogo fica fora da rua da Home (`lotSpec.batata = null`).
 
