@@ -20,7 +20,7 @@ export function BatataTable({ players, selfId, holderId, explodedId, scores }: B
   const Center = explodedId ? Flame : Bomb;
   return (
     <div
-      className="neon-box relative aspect-square w-full max-w-[380px] rounded-full border border-dashed border-[#4a34a8] bg-[#150d33]"
+      className="neon-box relative aspect-square w-full max-w-[290px] rounded-full sm:max-w-[380px] border border-dashed border-[#4a34a8] bg-[#150d33]"
       role="group"
       aria-label="Mesa da Batata Quente">
       <Center
