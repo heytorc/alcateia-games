@@ -18,6 +18,7 @@ import { ReflexoGame } from "@/pages/games/ReflexoGame";
 import { BatataGame } from "@/pages/games/BatataGame";
 import { ProibidasGame } from "@/pages/games/ProibidasGame";
 import { ProvavelGame } from "@/pages/games/ProvavelGame";
+import { StopGame } from "@/pages/games/StopGame";
 import { OrdemGame } from "@/pages/games/OrdemGame";
 
 /**
@@ -74,6 +75,7 @@ function App() {
             <Route path="/batata" element={<BatataGame />} />
             <Route path="/proibidas" element={<ProibidasGame />} />
             <Route path="/provavel" element={<ProvavelGame />} />
+            <Route path="/stop" element={<StopGame />} />
             <Route path="/ordem" element={<OrdemGame />} />
             <Route path="*" element={<ErrorPage kind="404" />} />
           </Routes>

@@ -21,6 +21,7 @@ const roomGameLabel: Record<RoomGame, string> = {
   proibidas: "de Palavras proibidas",
   number: "de Cofre",
   batata: "de Batata quente",
+  stop: "de Stop",
 };
 
 export function Home() {
