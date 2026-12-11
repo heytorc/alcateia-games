@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ErrorPage } from "@/components/ErrorPage";
 import { CofreFrame, type CofreCell } from "@/components/games/CofreFrame";
+import { HorizontalScroll } from "@/components/games/HorizontalScroll";
 import { GameButton } from "@/components/games/GameButton";
 import { GameIcon } from "@/components/games/GameIcon";
 import { LedSign } from "@/components/games/LedSign";
@@ -36,6 +37,7 @@ import {
   MAX_DIGITS,
   MIN_DIGITS,
   revealedDigits,
+  triedDigits,
   visibleAttempts,
   type Attempt,
   type Vault,
@@ -47,7 +49,8 @@ import { useGameStore } from "@/lib/store";
 import { createRoomPin, tabClientId } from "@/lib/utils";
 
 type Person = { name: string; avatar: string };
-type RoomConfig = { digits: number; mode: VaultMode; livesEnabled: boolean; lives: number };
+/** `strikeTried`: o teclado risca os dígitos já errados na posição sendo digitada. */
+type RoomConfig = { digits: number; mode: VaultMode; livesEnabled: boolean; lives: number; strikeTried: boolean };
 type StartPayload = RoomConfig & { code: string; startedAt: number; playerIds: string[] };
 type GuessPayload = { playerId: string; guess: string; ms: number };
 
@@ -71,6 +74,7 @@ export function NumberGame() {
   // Vidas por participante: desligadas por padrão (tentativas ilimitadas).
   const [livesEnabled, setLivesEnabled] = useState(false);
   const [lives, setLives] = useState(3);
+  const [strikeTried, setStrikeTried] = useState(true);
   const [digitsError, setDigitsError] = useState<string>();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -126,10 +130,11 @@ export function NumberGame() {
     setMode(config.mode);
     setLivesEnabled(config.livesEnabled ?? false);
     setLives(config.lives ?? 3);
+    setStrikeTried(config.strikeTried ?? true);
     setDigitsError(undefined);
   };
-  const sharedRef = useRef({ isHost, config: { digits, mode, livesEnabled, lives } });
-  sharedRef.current = { isHost, config: { digits, mode, livesEnabled, lives } };
+  const sharedRef = useRef({ isHost, config: { digits, mode, livesEnabled, lives, strikeTried } });
+  sharedRef.current = { isHost, config: { digits, mode, livesEnabled, lives, strikeTried } };
 
   const resetLocal = () => {
     setVault(null);
@@ -310,7 +315,7 @@ export function NumberGame() {
     const parsed = digitsSchema.safeParse(digitsInput);
     setDigitsError(parsed.success ? undefined : parsed.error.issues[0]?.message);
     if (!parsed.success) return null;
-    const next: RoomConfig = { digits: parsed.data, mode, livesEnabled, lives };
+    const next: RoomConfig = { digits: parsed.data, mode, livesEnabled, lives, strikeTried };
     applyConfig(next);
     return next;
   };
@@ -433,6 +438,15 @@ export function NumberGame() {
       {livesEnabled && (
         <IconCounter label="Vidas" value={lives} min={1} max={10} onChange={setLives} icon={<GameIcon id="vida" size={32} />} />
       )}
+      <div className="w-full text-base font-bold text-[#c2b9d1]">
+        <div className="flex items-center justify-between gap-4">
+          <span>Riscar números já tentados</span>
+          <Switch checked={strikeTried} onChange={setStrikeTried} />
+        </div>
+        <p className="mt-1 text-xs font-normal text-[#9b97b2]">
+          O teclado marca os números que já erraram na posição que está sendo digitada.
+        </p>
+      </div>
       <div className="w-full text-base font-bold text-[#c2b9d1]">
         <span>Acertos</span>
         <div className="mt-2 flex w-full overflow-hidden rounded-md">
@@ -582,6 +596,10 @@ export function NumberGame() {
                 <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Vidas</dt>
                 <dd className="mt-1 font-game-pixel text-sm text-white">{livesEnabled ? lives : "Ilimitadas"}</dd>
               </div>
+              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
+                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Riscar tentados</dt>
+                <dd className="mt-1 font-game-pixel text-sm text-white">{strikeTried ? "Sim" : "Não"}</dd>
+              </div>
             </dl>
             {isHost ? (
               <GameActions>
@@ -624,12 +642,23 @@ export function NumberGame() {
     );
 
   const history = visibleAttempts(vault, playerId.current).slice().reverse();
+  const guessDigits = (attempt: (typeof history)[number]) => (
+    <span className="flex gap-1 font-game-pixel text-lg">
+      {Array.from(attempt.guess, (digit, position) => (
+        <span key={position} className={attempt.marks[position] === "ok" ? "text-[#39ff7a]" : "text-[#ff4552]"}>
+          {digit}
+        </span>
+      ))}
+    </span>
+  );
   const status = solved ? "COFRE ABERTO!" : noLives ? "TRANCADO" : myOut ? "SEM VIDAS" : "DIGITE O CÓDIGO";
   return (
     <Shell>
       <main className={roomPageClass}>
         <GameHeader title="Cofre" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[560px] flex-col items-center gap-6">
+        <div
+          className={`mx-auto my-[25px] mb-[60px] flex w-full max-w-[560px] flex-col gap-6 ${over ? "" : "md:grid md:max-w-[960px] md:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] md:items-start md:gap-10"}`}>
+          <section className="flex w-full flex-col items-center gap-6">
           {solved && (
             <h2 className="neon-text text-center font-game-pixel text-xl">
               {people[vault.solvedBy!]?.avatar} {nameOf(vault.solvedBy)} abriu o cofre!
@@ -664,6 +693,7 @@ export function NumberGame() {
             canSubmit={typed.length === vault.digits}
             opened={solved}
             status={status}
+            tried={strikeTried && typed.length < vault.digits ? triedDigits(vault, playerId.current, typed.length) : undefined}
             onDigit={pressDigit}
             onDelete={deleteDigit}
             onSubmit={submit}
@@ -694,34 +724,47 @@ export function NumberGame() {
               )}
             </>
           ) : (
-            <div className="w-full">
-              <h3 className="mb-2 text-center text-base font-bold text-[#c2b9d1]">Histórico de combinações</h3>
+            !isHost && <p className={`${roomDescriptionClass} text-center`}>Quem descobrir o código primeiro abre o cofre.</p>
+          )}
+          </section>
+          {!over && (
+            <aside aria-label="Histórico" className="w-full md:sticky md:top-4">
+              <h3 className="mb-10 text-center text-base font-bold text-[#c2b9d1] md:text-left">Histórico de combinações</h3>
               {history.length === 0 ? (
                 <p className="text-center text-sm text-[#9b97b2]">Nenhuma combinação digitada ainda.</p>
               ) : (
-                <ol aria-label="Histórico de combinações" className="grid gap-2">
-                  {history.map((attempt, index) => (
-                    <li
-                      key={history.length - index}
-                      className="flex items-center justify-between gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] px-3 py-2">
-                      <span className="min-w-0 truncate text-sm text-[#c2b9d1]">
-                        {people[attempt.playerId]?.avatar} {nameOf(attempt.playerId)}
-                      </span>
-                      <span className="flex gap-1 font-game-pixel text-lg">
-                        {Array.from(attempt.guess, (digit, position) => (
-                          <span key={position} className={attempt.marks[position] === "ok" ? "text-[#39ff7a]" : "text-[#ff4552]"}>
-                            {digit}
-                          </span>
-                        ))}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <div className="mt-3">
+                  <HorizontalScroll label="Histórico de combinações" resetKey={history.length} className="md:hidden">
+                    {history.map((attempt, index) => (
+                      <li
+                        key={history.length - index}
+                        className="flex min-w-[96px] flex-col items-center gap-1 rounded-md border border-[#4a34a8] bg-[#150d33] px-3 py-2">
+                        <span className="max-w-[120px] truncate text-xs text-[#c2b9d1]">
+                          {people[attempt.playerId]?.avatar} {nameOf(attempt.playerId)}
+                        </span>
+                        {guessDigits(attempt)}
+                      </li>
+                    ))}
+                  </HorizontalScroll>
+                  <ol
+                    aria-label="Histórico de combinações"
+                    className="hidden max-h-[calc(100dvh-8rem)] gap-2 overflow-y-auto overscroll-contain pr-1 md:grid">
+                    {history.map((attempt, index) => (
+                      <li
+                        key={history.length - index}
+                        className="flex items-center justify-between gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] px-3 py-2">
+                        <span className="min-w-0 truncate text-sm text-[#c2b9d1]">
+                          {people[attempt.playerId]?.avatar} {nameOf(attempt.playerId)}
+                        </span>
+                        {guessDigits(attempt)}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               )}
-              {!isHost && <p className={`${roomDescriptionClass} mt-4`}>Quem descobrir o código primeiro abre o cofre.</p>}
-            </div>
+            </aside>
           )}
-        </section>
+        </div>
       </main>
     </Shell>
   );

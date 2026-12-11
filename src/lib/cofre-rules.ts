@@ -73,6 +73,14 @@ export function revealedDigits(v: Vault, viewerId: string): Array<string | null>
   return Array.from(v.code, (digit, index) => (found.has(index) ? digit : null));
 }
 
+/** Dígitos já tentados e errados na posição `index`, na visão do jogador. */
+export function triedDigits(v: Vault, viewerId: string, index: number): Set<string> {
+  const tried = new Set<string>();
+  for (const attempt of visibleAttempts(v, viewerId))
+    if (attempt.marks[index] === "bad") tried.add(attempt.guess[index]);
+  return tried;
+}
+
 /**
  * Posições que cada jogador acertou. No modo compartilhado conta quem acertou a posição primeiro (menor
  * `ms`); no individual, as posições distintas que o jogador acertou.
