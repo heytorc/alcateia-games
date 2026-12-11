@@ -23,6 +23,8 @@ export const lotSpec: Record<GameId, { kind: LotKind; w: number; h: number; sign
   password: { kind: 'tvs', w: 80, h: 88, sign: 'TV' },
   'campo-minado': { kind: 'terreno', w: 84, h: 52, sign: 'PERIGO' },
   reflexo: null,
+  batata: null,
+  stop: null,
   proibidas: { kind: 'boate', w: 86, h: 104, sign: 'BOATE' },
   provavel: { kind: 'mural', w: 50, h: 44, sign: 'AVISOS' },
   ordem: { kind: 'cassino', w: 108, h: 122, sign: 'CASSINO' },

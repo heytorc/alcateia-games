@@ -20,6 +20,8 @@ const roomGameLabel: Record<RoomGame, string> = {
   ordem: "de Ordem silenciosa",
   proibidas: "de Palavras proibidas",
   number: "de Cofre",
+  batata: "de Batata quente",
+  stop: "de Stop",
 };
 
 export function Home() {
@@ -48,7 +50,7 @@ export function Home() {
           </GameButton>
           <div className="mt-2 flex flex-wrap justify-center gap-x-7 gap-y-1 font-game-pixel text-[11px] tracking-[.12em] text-brand-accent">
             <span>{games.length} JOGOS</span>
-            <span>{games.filter((g) => ["campo-minado", "time", "impostor", "reflexo", "provavel", "ordem"].includes(g.id)).length} ONLINE</span>
+            <span>{games.filter((g) => ["campo-minado", "time", "impostor", "reflexo", "provavel", "ordem", "batata"].includes(g.id)).length} ONLINE</span>
             <span>CRÉDITOS ∞</span>
           </div>
         </section>

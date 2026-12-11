@@ -3,6 +3,7 @@ import { impostorCategories, wordBank } from './impostor-words'
 import { megaPasswordCategories, megaPasswordWords } from './password-words'
 import { tabooCards } from './taboo-cards'
 import { provavelCategories, provavelQuestions } from './provavel-words'
+import { defaultStopCategories, STOP_CATEGORY_MAX_LENGTH, STOP_MIN_CATEGORIES, stopCategories } from './stop-categories'
 
 const catalogs = [
   { name: 'Impostor', categories: impostorCategories, words: wordBank, minimum: 400 },
@@ -67,5 +68,18 @@ describe('perguntas do Quem seria mais provável?', () => {
       (question) => question !== question.trim() || /\s{2}|\?/.test(question) || question[0] !== question[0].toLowerCase(),
     )
     expect(invalid).toEqual([])
+  })
+})
+
+describe('categorias do Stop', () => {
+  it('não repete categorias e as padrão estão na lista', () => {
+    const keys = stopCategories.map((category) => category.toUpperCase())
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
+    expect(defaultStopCategories.every((category) => stopCategories.includes(category))).toBe(true)
+  })
+
+  it('cabem no limite de tamanho e o padrão respeita o mínimo', () => {
+    expect(stopCategories.filter((category) => category.length > STOP_CATEGORY_MAX_LENGTH)).toEqual([])
+    expect(defaultStopCategories.length).toBeGreaterThanOrEqual(STOP_MIN_CATEGORIES)
   })
 })

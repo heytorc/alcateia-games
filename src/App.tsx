@@ -15,8 +15,10 @@ import { NumberGame } from "@/pages/games/NumberGame";
 import { PasswordGame } from "@/pages/games/PasswordGame";
 import { WeightGame } from "@/pages/games/WeightGame";
 import { ReflexoGame } from "@/pages/games/ReflexoGame";
+import { BatataGame } from "@/pages/games/BatataGame";
 import { ProibidasGame } from "@/pages/games/ProibidasGame";
 import { ProvavelGame } from "@/pages/games/ProvavelGame";
+import { StopGame } from "@/pages/games/StopGame";
 import { OrdemGame } from "@/pages/games/OrdemGame";
 
 /**
@@ -70,8 +72,10 @@ function App() {
             <Route path="/campo-minado" element={<CampoMinadoGame />} />
             <Route path="/time" element={<TimeGame />} />
             <Route path="/reflexo" element={<ReflexoGame />} />
+            <Route path="/batata" element={<BatataGame />} />
             <Route path="/proibidas" element={<ProibidasGame />} />
             <Route path="/provavel" element={<ProvavelGame />} />
+            <Route path="/stop" element={<StopGame />} />
             <Route path="/ordem" element={<OrdemGame />} />
             <Route path="*" element={<ErrorPage kind="404" />} />
           </Routes>

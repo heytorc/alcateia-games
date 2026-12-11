@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyGuess, createVault, exhausted, isOut, livesLeft, digitScores, drawCode, formatElapsed, revealedDigits, scoreGuess, visibleAttempts } from "./cofre-rules";
+import { applyGuess, createVault, exhausted, isOut, livesLeft, digitScores, drawCode, formatElapsed, revealedDigits, scoreGuess, triedDigits, visibleAttempts } from "./cofre-rules";
 
 describe("cofre", () => {
   it("sorteia um código com a quantidade de dígitos pedida", () => {
@@ -43,6 +43,20 @@ describe("cofre", () => {
     expect(revealedDigits(play("shared"), "a")).toEqual(["1", "2", "3", null]);
     expect(revealedDigits(play("individual"), "a")).toEqual(["1", null, null, null]);
     expect(visibleAttempts(play("individual"), "b")).toHaveLength(1);
+  });
+
+  it("lista os dígitos já errados em cada posição, conforme o modo", () => {
+    const play = (mode: "shared" | "individual") => {
+      let v = createVault("1234", mode);
+      v = applyGuess(v, "a", "3000", 1);
+      v = applyGuess(v, "a", "4200", 2);
+      v = applyGuess(v, "b", "5000", 3);
+      return v;
+    };
+    expect([...triedDigits(play("shared"), "a", 0)].sort()).toEqual(["3", "4", "5"]);
+    expect([...triedDigits(play("individual"), "a", 0)].sort()).toEqual(["3", "4"]);
+    expect([...triedDigits(play("shared"), "a", 1)]).toEqual(["0"]);
+    expect(triedDigits(play("shared"), "a", 4).size).toBe(0);
   });
 
   it("pontua por posições: primeiro a acertar (compartilhado) ou posições distintas (individual)", () => {
