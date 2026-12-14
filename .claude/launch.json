@@ -23,6 +23,18 @@
       "port": 8465
     },
     {
+      "name": "lobby",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8466",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8466
+    },
+    {
       "name": "dev-5174",
       "runtimeExecutable": "npx",
       "runtimeArgs": [

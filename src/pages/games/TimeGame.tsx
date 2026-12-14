@@ -720,7 +720,7 @@ export function TimeGame() {
           />
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
             <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} />
+            <WolfFieldLobby players={roster} room={room} />
             <RoomSettingsSummary
               roundCount={roundCount}
               maxTargetSeconds={maxTargetSeconds}

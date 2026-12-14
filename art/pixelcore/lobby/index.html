@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lobby — variações de ambientação (pixelcore)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  body { background: #0a0618; color: #d8d0f0; font: 14px/1.5 'Share Tech Mono', monospace; margin: 0; padding: 24px; }
+  h1, h2 { font-family: Silkscreen, monospace; font-weight: 400; color: #ff84b9; margin: 0 0 6px; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; }
+  section { margin: 0 0 40px; }
+  p, li { color: #a89cc8; }
+  ul { margin: 0 0 12px 18px; padding: 0; max-width: 900px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .pair { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+  .cap { font-size: 12px; color: #6f63a0; margin-top: 4px; }
+  button { font: inherit; background: #241a44; color: #fff; border: 1px solid #6c5ce7; padding: 4px 12px; cursor: pointer; }
+  .stage { position: relative; overflow: hidden; border: 1px solid #241a44; }
+  .stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .wolf { position: absolute; width: var(--wolf); height: var(--wolf); }
+  .wolf img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .label { position: absolute; bottom: 82%; left: 50%; transform: translateX(-50%); padding: 1px 6px; border: 2px solid #6b3cff;
+    border-radius: 4px; background: rgba(10,6,24,.82); color: #fff; font: 10px/16px Silkscreen, monospace; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lobby: ambientação</h1>
+<div class="row">
+  <button id="pause">Pausar</button>
+  <span>Cenas em pixels inteiros, ampliadas 2× (a mesma escala dos lobos). Desktop 960×300 e celular 420×240, com os lobos de hoje por cima.</span>
+</div>
+<div id="list"></div>
+
+<script type="module">
+import { SCENES } from './scenes.js'
+import { Px } from './px.js'
+
+const BASE = '../../../public/wolves/'
+const SIZES = [
+  { name: 'Desktop', W: 480, H: 150, wolf: 128 },
+  { name: 'Celular', W: 210, H: 120, wolf: 96 },
+]
+const NAMES = [['🐺', 'Lua'], ['🦊', 'Bia'], ['🎮', 'Teo']]
+const TINTS = ['none', 'hue-rotate(140deg) saturate(2.4)', 'hue-rotate(260deg) saturate(2.4)']
+const LANES = [3, 9, 15]
+const TICK = 1000 / 60
+const runs = []
+
+for (const scene of SCENES) {
+  const sec = document.createElement('section')
+  sec.innerHTML = `<h2>${SCENES.indexOf(scene) + 1}. ${scene.name}</h2><ul>${scene.notes.map((n) => `<li>${n}</li>`).join('')}</ul>`
+  const pair = document.createElement('div')
+  pair.className = 'pair'
+  for (const sz of SIZES) {
+    const wrap = document.createElement('div')
+    const stage = document.createElement('div')
+    stage.className = 'stage'
+    stage.id = `${scene.id}-${sz.name.toLowerCase()}`
+    stage.style.width = `${sz.W * 2}px`
+    stage.style.height = `${sz.H * 2}px`
+    stage.style.setProperty('--wolf', `${sz.wolf}px`)
+    const cv = document.createElement('canvas')
+    cv.width = sz.W
+    cv.height = sz.H
+    stage.append(cv)
+    const wolves = NAMES.slice(0, sz.W > 300 ? 3 : 2).map(([av, nm], i) => {
+      const el = document.createElement('div')
+      el.className = 'wolf'
+      el.innerHTML = `<span class="label">${av} ${nm}</span><img alt="" src="${BASE}sitting.gif" style="filter:${TINTS[i]}">`
+      el.style.bottom = `calc(${LANES[i]}% - var(--wolf) * 0.16)`
+      el.style.zIndex = 3 - i
+      stage.append(el)
+      return { el, img: el.querySelector('img'), x: 15 + i * 30, i }
+    })
+    wrap.append(stage)
+    wrap.insertAdjacentHTML('beforeend', `<div class="cap">${sz.name} · ${sz.W}×${sz.H} px de arte</div>`)
+    pair.append(wrap)
+    const scn = scene.make(sz.W, sz.H)
+    runs.push({ scn, buf: new Px(sz.W, sz.H), ctx: cv.getContext('2d'), wolves, W: sz.W })
+  }
+  sec.append(pair)
+  document.getElementById('list').append(sec)
+}
+
+// lobos: mesmo vaivém do app (anda ou corre até um ponto, para, senta)
+const pos = (w, x) => (w.el.style.left = `calc((100% - var(--wolf) - 24px) * ${x / 100} + 12px)`)
+for (const r of runs) for (const w of r.wolves) pos(w, w.x)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('still')
+function roam(w) {
+  const to = Math.random() * 100
+  const run = Math.random() < 0.35
+  const ms = (Math.abs(to - w.x) / (run ? 18 : 7)) * 1000
+  w.img.src = BASE + (run ? 'running' : 'walking') + '.gif'
+  w.img.style.transform = `scaleX(${to > w.x ? 1 : -1})`
+  w.el.style.transition = `left ${ms}ms linear`
+  pos(w, (w.x = to))
+  setTimeout(() => {
+    w.img.src = BASE + ['sitting', 'looking-around', 'howling', 'resting'][Math.floor(Math.random() * 4)] + '.gif'
+    setTimeout(() => roam(w), 2500 + Math.random() * 3000)
+  }, ms)
+}
+if (!still) for (const r of runs) for (const w of r.wolves) setTimeout(() => roam(w), 800 + Math.random() * 2500)
+
+let paused = still, frozen = 0, offset = 0
+const tFixed = Number(new URLSearchParams(location.search).get('t') ?? 0)
+document.getElementById('pause').onclick = (e) => {
+  paused = !paused
+  e.target.textContent = paused ? 'Continuar' : 'Pausar'
+  if (paused) frozen = performance.now() - offset
+  else offset = performance.now() - frozen
+}
+function draw(t) {
+  for (const r of runs) {
+    r.scn.frame(r.buf, t)
+    r.ctx.putImageData(new ImageData(r.buf.d, r.buf.w, r.buf.h), 0, 0)
+  }
+}
+draw(tFixed)
+let last = -1
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (paused) return
+  const t = Math.floor((now - offset) / TICK) * TICK
+  if (t - last < 3 * TICK) return // as poses mais rápidas duram 80 ms: redesenhar a 20 qps basta
+  last = t
+  draw(t)
+}
+if (!still) requestAnimationFrame(frame)
+</script>
+</body>
+</html>

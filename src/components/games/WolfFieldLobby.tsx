@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import type { PlayerListItem } from "@/components/games/PlayerList";
+import { Px } from "@/components/games/city-pixel";
+import { lobbySceneFor } from "@/components/games/lobby-scenes";
 
 /** Nome do arquivo em `public/wolves/` e duração (ms) de um ciclo do GIF. */
 const LOOP_MS = {
@@ -140,18 +142,86 @@ function Wolf({ player, tint, still }: { player: PlayerListItem; tint: string; s
   );
 }
 
-/** Hero em largura total da tela (escapa do container da página). Campo de floresta à noite onde cada participante da sala é um lobo; entradas e saídas teleportam. */
-export function WolfFieldLobby({ players }: { players: PlayerListItem[] }) {
+/** Um px da cena = 2 px CSS, a mesma escala da arte dos lobos (64 px mostrados a 128). */
+const SCALE = 2;
+/** As poses mais rápidas da cena duram 80 ms: redesenhar a 20 quadros por segundo basta. */
+const FRAME_MS = 50;
+
+/** Cena da sala desenhada num canvas do tamanho do campo; refaz as camadas quando a largura muda e pausa fora da tela. */
+function LobbyScene({ room, still }: { room: string; still: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const field = canvas?.parentElement;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !field || !ctx) return;
+    const def = lobbySceneFor(room);
+    let scene: ReturnType<typeof def.make> | null = null;
+    let buf: Px | null = null;
+    let img: ImageData | null = null;
+    let raf = 0;
+    let visible = true;
+    let last = -Infinity;
+    const start = performance.now();
+
+    const draw = (t: number) => {
+      if (!scene || !buf || !img) return;
+      scene.frame(buf, t);
+      img.data.set(buf.d);
+      ctx.putImageData(img, 0, 0);
+    };
+    const build = () => {
+      const W = Math.ceil(field.clientWidth / SCALE);
+      const H = Math.ceil(field.clientHeight / SCALE);
+      if (!W || !H || (buf && buf.w === W && buf.h === H)) return;
+      canvas.width = W;
+      canvas.height = H;
+      canvas.style.width = `${W * SCALE}px`;
+      canvas.style.height = `${H * SCALE}px`;
+      scene = def.make(W, H);
+      buf = new Px(W, H);
+      img = ctx.createImageData(W, H);
+      draw(still ? 0 : performance.now() - start);
+    };
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!visible || now - last < FRAME_MS) return;
+      last = now;
+      draw(now - start);
+    };
+
+    build();
+    let resizeTimer = 0;
+    const resize = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(build, 120);
+    });
+    resize.observe(field);
+    const seen = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+    seen.observe(field);
+    if (!still) raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(resizeTimer);
+      resize.disconnect();
+      seen.disconnect();
+    };
+  }, [room, still]);
+
+  return <canvas ref={ref} className="wolf-field__scene" />;
+}
+
+/**
+ * Hero em largura total da tela (escapa do container da página): uma das ambientações de `lobby-scenes.ts`, escolhida
+ * pelo PIN da sala (igual para todos nela, nova a cada sala), onde cada participante é um lobo; entradas e saídas teleportam.
+ */
+export function WolfFieldLobby({ players, room }: { players: PlayerListItem[]; room: string }) {
   const still = useReducedMotion() ?? false;
   return (
     <div role="group" aria-label="Campo da alcateia" className="w-screen max-w-none">
       <div className="wolf-field" aria-hidden="true">
-        <div className="wolf-field__stars" />
-        <div className="wolf-field__moon" />
-        <div className="wolf-field__trees wolf-field__trees--far" />
-        <div className="wolf-field__trees wolf-field__trees--near" />
-        <div className="wolf-field__mist" />
-        <div className="wolf-field__ground" />
+        <LobbyScene room={room} still={still} />
         <AnimatePresence>
           {players.map((player) => (
             <Wolf key={player.id} player={player} tint={tintFor(player.id)} still={still} />

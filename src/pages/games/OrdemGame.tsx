@@ -365,7 +365,7 @@ export function OrdemGame() {
           <GameHeader title="Ordem silenciosa" room={{ pin: room, players: roster }} leave={leaveConfig} />
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
             <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} />
+            <WolfFieldLobby players={roster} room={room} />
             <p className={roomDescriptionClass}>
               {STARTING_LIVES} vidas · nível 1 começa com uma carta para cada um · último nível:{" "}
               {playerIds.length <= 2 ? 12 : playerIds.length === 3 ? 10 : 8}
