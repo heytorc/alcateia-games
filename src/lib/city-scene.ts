@@ -27,7 +27,7 @@ export const lotSpec: Record<GameId, { kind: LotKind; w: number; h: number; sign
   stop: null,
   proibidas: { kind: 'boate', w: 86, h: 104, sign: 'BOATE' },
   provavel: { kind: 'mural', w: 50, h: 44, sign: 'AVISOS' },
-  ordem: { kind: 'cassino', w: 108, h: 122, sign: 'CASSINO' },
+  ordem: { kind: 'cassino', w: 108, h: 96, sign: 'CASSINO' },
 }
 
 export type Lot = { id: GameId; title: string; description: string; color: string; x: number; w: number; h: number; kind: LotKind; sign: string }

@@ -1,25 +1,35 @@
+import { PAL } from '@/components/games/city-palette'
+import { hash, lum, mixRGB, Px, rgbOf } from '@/components/games/city-pixel'
+import { buildSkyline, drawSky, drawSkylineDyn, SKYLINE_ORIGIN, type Skyline } from '@/components/games/city-sky'
+import {
+  buildLightmap,
+  drawCar,
+  drawRain,
+  lightAt,
+  litColor,
+  lookFor,
+  person,
+  rampForColor,
+  steam,
+  TICK,
+  type CarName,
+  type Light,
+  type Lightmap,
+  type Look,
+  type Pose,
+  type Rim,
+} from '@/components/games/city-life'
 import { GROUND_Y as G, SCENE_H as H, type Lot } from '@/lib/city-scene'
 
-/** Pixel art procedural da rua: camadas estáticas pré-renderizadas + detalhes animados por frame. */
+/**
+ * Pixel art procedural da rua no padrão pixelcore: o quadro é montado num buffer de pixels inteiros (céu, prédios
+ * ao fundo, fachadas com luz local calculada, calçada em perspectiva, asfalto molhado com reflexo, pessoas, carros,
+ * vapor e chuva) e vai para o canvas de uma vez. Detalhes animados dos lotes ainda são desenhados em canvas e compostos.
+ */
 
 const BG = '#0a0618'
-const FAR_TILE = 320
-const MID_TILE = 420
-const STAR_TILE = 640
 const FONT = '8px Silkscreen, monospace'
 const NEON = ['#ff2e93', '#14e4f5', '#ffe14a', '#a29bfe', '#00b894', '#ff9f43']
-const BILLBOARDS = ['VHS', 'DISCO', 'PIZZA', 'ARCADE', 'HOTEL', 'RADIO']
-
-export type CityLayers = {
-  far: HTMLCanvasElement
-  mid: HTMLCanvasElement
-  world: HTMLCanvasElement
-  signs: HTMLCanvasElement
-  worldW: number
-  stars: Array<{ x: number; y: number; big: boolean; phase: number }>
-  manholes: number[]
-}
-
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0
@@ -69,46 +79,6 @@ function glow<T>(ctx: Ctx, color: string, blur: number, draw: () => T) {
   const out = draw()
   ctx.restore()
   return out
-}
-
-const SUITS = {
-  heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
-  diamond: ['..#..', '.###.', '#####', '.###.', '..#..'],
-  spade: ['..#..', '.###.', '#####', '..#..', '.###.'],
-  club: ['.###.', '.###.', '#####', '..#..', '.###.'],
-}
-
-/** Prédios do horizonte: silhuetas com janelas (e outdoors neon), repetidos em ladrilho. */
-function skyline(width: number, seed: number, base: string, minH: number, maxH: number, lit: number, billboards: boolean) {
-  const c = canvas(width, H)
-  const ctx = c.getContext('2d')!
-  const rnd = rng(seed)
-  let x = -4
-  let board = 0
-  while (x < width) {
-    const w = 18 + Math.floor(rnd() * 26)
-    const h = minH + Math.floor(rnd() * (maxH - minH))
-    const top = G - h
-    rect(ctx, x, top, w, h, base)
-    rect(ctx, x, top, w, 1, mix(base, '#6b3cff', 0.25))
-    if (rnd() < 0.35) {
-      rect(ctx, x + w / 2, top - 8, 1, 8, base)
-      if (billboards) rect(ctx, x + w / 2, top - 9, 1, 1, '#ff3b3b')
-    }
-    if (rnd() < 0.25) rect(ctx, x + 3, top - 5, 7, 5, base)
-    for (let wy = top + 5; wy < G - 6; wy += 6)
-      for (let wx = x + 3; wx < x + w - 3; wx += 4)
-        if (rnd() < lit) rect(ctx, wx, wy, 2, 2, rnd() < 0.7 ? 'rgba(255,207,106,.75)' : 'rgba(20,228,245,.6)')
-    if (billboards && w > 28 && rnd() < 0.45) {
-      const text = BILLBOARDS[board++ % BILLBOARDS.length]
-      const color = NEON[Math.floor(rnd() * NEON.length)]
-      rect(ctx, x + 4, top - 2, 1, 2, '#0b0716')
-      rect(ctx, x + w - 6, top - 2, 1, 2, '#0b0716')
-      neonSign(ctx, text, x + w / 2, top - 13, color)
-    }
-    x += w + Math.floor(rnd() * 4)
-  }
-  return c
 }
 
 /** Corpo do prédio com janelas, caixa d'água/antena, ar-condicionado, escada de incêndio e pichação. */
@@ -169,7 +139,7 @@ function storefront(ctx: Ctx, lot: Lot, doorAt: 'left' | 'right' | 'center' = 'r
   const { x, w, color } = lot
   rect(ctx, x, G - 34, w - 4, 34, mix(color, BG, 0.9))
   const doorX = doorAt === 'left' ? x + 5 : doorAt === 'center' ? x + w / 2 - 7 : x + w - 18
-  rect(ctx, doorX, G - 22, 11, 22, '#07040f')
+  rect(ctx, doorX, G - 27, 11, 27, '#07040f')
   rect(ctx, doorX + 8, G - 12, 1, 2, color)
   const winX = doorAt === 'left' ? doorX + 15 : x + 5
   const winW = doorAt === 'center' ? doorX - x - 9 : w - 32
@@ -190,35 +160,21 @@ function textAt(ctx: Ctx, text: string, x: number, cy: number) {
   ctx.fillText(text, x, Math.round(cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2))
 }
 
-/** Letreiro neon com placa escura atrás (vai na camada `signs`, que pisca por lote). */
+/** Letreiro neon: a placa escura fica no mundo; o tubo e o texto vão na camada `signs`, que falha por lote. A luz dele é calculada. */
 function neonSign(ctx: Ctx, text: string, cx: number, y: number, color: string, box = true) {
   ctx.font = FONT
   const tw = Math.ceil(ctx.measureText(text).width)
   const x = Math.round(cx - tw / 2)
-  if (box) rect(ctx, x - 4, y - 3, tw + 8, 13, '#07040f')
-  glow(ctx, color, 6, () => {
-    if (box) {
-      ctx.strokeStyle = color
-      ctx.lineWidth = 1
-      ctx.strokeRect(x - 3.5, y - 2.5, tw + 7, 12)
-    }
-    ctx.fillStyle = mix(color, '#ffffff', 0.55)
-    textAt(ctx, text, x, y + 3.5)
-  })
-  return { x, w: tw }
-}
-
-/** Letras empilhadas numa placa vertical (cassino). */
-function bladeSign(ctx: Ctx, text: string, x: number, y: number, color: string) {
-  ctx.font = FONT
-  const h = text.length * 8 + 4
-  rect(ctx, x, y, 11, h, '#07040f')
-  glow(ctx, color, 6, () => {
+  if (box) rect(boardCtx ?? ctx, x - 4, y - 3, tw + 8, 13, '#07040f')
+  if (box) {
     ctx.strokeStyle = color
-    ctx.strokeRect(x + 0.5, y + 0.5, 10, h - 1)
-    ctx.fillStyle = mix(color, '#ffffff', 0.55)
-    ;[...text].forEach((ch, i) => textAt(ctx, ch, x + 6 - Math.ceil(ctx.measureText(ch).width / 2), y + 6 + i * 8))
-  })
+    ctx.lineWidth = 1
+    ctx.strokeRect(x - 3.5, y - 2.5, tw + 7, 12)
+  }
+  ctx.fillStyle = mix(color, '#ffffff', 0.55)
+  textAt(ctx, text, x, y + 3.5)
+  signLog?.push({ x: cx, y: y + 3, w: tw, color, lot: currentLot })
+  return { x, w: tw }
 }
 
 type Paper = { x: number; y: number; w: number; h: number; color: string; torn?: boolean; tabs?: boolean }
@@ -286,10 +242,10 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
         }
         rect(ctx, wx + 4, G - 38, 1, 26, '#5a3418')
       })
-      rect(ctx, cx - 7, G - 26, 14, 20, '#140c08')
-      circle(ctx, cx, G - 26, 7, '#140c08')
-      rect(ctx, cx - 5, G - 24, 10, 18, '#3a2410')
-      rect(ctx, cx, G - 24, 1, 18, '#1a0f08')
+      rect(ctx, cx - 7, G - 31, 14, 25, '#140c08')
+      circle(ctx, cx, G - 31, 7, '#140c08')
+      rect(ctx, cx - 5, G - 30, 10, 24, '#3a2410')
+      rect(ctx, cx, G - 30, 1, 24, '#1a0f08')
       rect(ctx, x, G - 6, w, 2, light)
       rect(ctx, x + 2, G - 4, w - 4, 2, '#3e3560')
       rect(ctx, x + 4, G - 2, w - 8, 2, light)
@@ -306,12 +262,10 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
         for (let i = 0; i < 4; i++) rect(ctx, bx + 1 + i * 3, G - 9, 2, 2, ['#ff6b6b', '#ff9f43', '#2ecc71', '#ffe14a'][i])
       })
       const s = neonSign(sg, sign, cx + 5, G - 54, color)
-      glow(sg, color, 5, () => {
-        rect(sg, s.x - 15, G - 52, 7, 1, color)
-        rect(sg, s.x - 12, G - 55, 1, 7, color)
-        rect(sg, s.x - 15, G - 51, 2, 2, color)
-        rect(sg, s.x - 10, G - 51, 2, 2, color)
-      })
+      rect(sg, s.x - 15, G - 52, 7, 1, color)
+      rect(sg, s.x - 12, G - 55, 1, 7, color)
+      rect(sg, s.x - 15, G - 51, 2, 2, color)
+      rect(sg, s.x - 10, G - 51, 2, 2, color)
       break
     }
     case 'banco': {
@@ -355,17 +309,17 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
       ctx.lineTo(x + w - 2, G - 106)
       ctx.fill()
       rect(ctx, cx, G - 128, 1, 4, '#4e4064')
-      glow(ctx, '#fff0c8', 8, () => circle(ctx, cx, G - 90, 13, '#d4af37'))
+      circle(ctx, cx, G - 90, 13, '#d4af37')
       circle(ctx, cx, G - 90, 11, '#fff3d6')
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2
         rect(ctx, Math.round(cx + Math.sin(a) * 9), Math.round(G - 90 - Math.cos(a) * 9), 1, 1, '#2a1a40')
       }
-      ;[G - 66, G - 48].forEach((wy) => rect(ctx, cx - 1, wy, 3, 7, '#ffcf6a'))
-      rect(ctx, cx - 5, G - 16, 10, 16, '#140c08')
-      circle(ctx, cx, G - 16, 5, '#140c08')
-      rect(ctx, cx - 3, G - 14, 6, 14, '#3a2410')
-      neonSign(sg, sign, cx, G - 34, color)
+      ;[G - 70, G - 56].forEach((wy) => rect(ctx, cx - 1, wy, 3, 7, '#ffcf6a'))
+      rect(ctx, cx - 5, G - 22, 10, 22, '#140c08')
+      circle(ctx, cx, G - 22, 5, '#140c08')
+      rect(ctx, cx - 3, G - 21, 6, 21, '#3a2410')
+      neonSign(sg, sign, cx, G - 40, color)
       break
     }
     case 'bar': {
@@ -376,17 +330,12 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
       rect(ctx, x + 5, G - 26, 26, 14, '#2a0a10')
       rect(ctx, x + 5, G - 26, 26, 1, color)
       for (let i = 0; i < 4; i++) rect(ctx, x + 8 + i * 6, G - 16, 2, 4, ['#5a2a10', '#2c5a40', '#5a2a10', '#7a1a2a'][i])
-      rect(ctx, x + barW - 22, G - 22, 12, 22, '#120408')
+      rect(ctx, x + barW - 22, G - 27, 12, 27, '#120408')
       circle(ctx, x + barW - 16, G - 17, 3, '#ffcf6a')
       const wx = x + barW
       rect(ctx, wx, G - h, w - barW, h, '#120a1c')
       for (let y = G - h; y < G; y += 4)
         for (let bx = wx + ((y / 4) % 2 ? 0 : 3); bx < x + w; bx += 6) rect(ctx, bx, y, 5, 3, '#1c0f26')
-      const spill = ctx.createRadialGradient(wx + 6, G - 34, 0, wx + 6, G - 34, 32)
-      spill.addColorStop(0, 'rgba(214,48,49,.28)')
-      spill.addColorStop(1, 'rgba(214,48,49,0)')
-      ctx.fillStyle = spill
-      ctx.fillRect(wx, G - 70, w - barW, 70)
       rect(ctx, x + w - 10, G - 12, 8, 12, '#2a1a3a')
       rect(ctx, x + w - 11, G - 13, 10, 1, '#3a2a4a')
       neonSign(sg, sign, x + 22, G - 44, color)
@@ -441,8 +390,8 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
     case 'boate': {
       tower(ctx, rnd, lot)
       rect(ctx, x, G - 34, w - 4, 34, '#16061e')
-      rect(ctx, x + w / 2 - 13, G - 24, 22, 24, '#05020a')
-      rect(ctx, x + w / 2 - 13, G - 25, 22, 1, '#ff2e93')
+      rect(ctx, x + w / 2 - 13, G - 28, 22, 28, '#05020a')
+      rect(ctx, x + w / 2 - 13, G - 29, 22, 1, '#ff2e93')
       ;[x + 10, x + w - 16].forEach((px) => {
         rect(ctx, px, G - 9, 1, 9, '#d4af37')
         rect(ctx, px - 1, G - 10, 3, 1, '#d4af37')
@@ -475,173 +424,526 @@ function drawLot(ctx: Ctx, sg: Ctx, lot: Lot, rnd: () => number) {
       neonSign(sg, sign, cx, G - 39, color)
       break
     }
-    case 'cassino': {
-      // cassino: placa vertical, marquise com lâmpadas, naipes, vitrines "777" e tapete vermelho
-      tower(ctx, rnd, lot)
-      rect(ctx, x, G - 40, w - 4, 40, '#1a0610')
-      rect(ctx, x + w / 2 - 14, G - 28, 24, 28, '#d4af37')
-      rect(ctx, x + w / 2 - 12, G - 26, 9, 26, '#3a0a14')
-      rect(ctx, x + w / 2 - 1, G - 26, 9, 26, '#3a0a14')
-      rect(ctx, x + w / 2 - 16, G - 2, 28, 2, '#b3123b')
-      ;[x + 5, x + w - 31].forEach((vx) => {
-        rect(ctx, vx, G - 28, 22, 18, '#07040f')
-        rect(ctx, vx, G - 28, 22, 1, '#d4af37')
-      })
-      rect(ctx, x + 4, G - 66, w - 12, 24, '#07040f')
-      bladeSign(sg, sign, x - 6, G - h + 8, color)
-      neonSign(sg, sign, cx + 2, G - 62, '#ffe14a', false)
-      ;(['spade', 'heart', 'diamond', 'club'] as const).forEach((suit, i) =>
-        glow(sg, color, 4, () => bitmap(sg, SUITS[suit], Math.round(cx + 2 - 17 + i * 9), G - 51, suit === 'heart' || suit === 'diamond' ? '#ff4d6d' : mix(color, '#ffffff', 0.5))),
-      )
-      ;[x + 5, x + w - 31].forEach((vx) => {
-        sg.font = FONT
-        glow(sg, '#ff3b3b', 4, () => {
-          sg.fillStyle = '#ff6b6b'
-          textAt(sg, '777', Math.round(vx + 11 - sg.measureText('777').width / 2), G - 19)
-        })
-      })
+    case 'cassino':
+      cassinoStatic(ctx, sg, lot)
       break
+  }
+}
+
+/*
+ * Cassino: prédio térreo com uma roleta no telhado, o letreiro de LED "CASSINO" na frente dela, uma faixa de LED
+ * azul com estrelas e cifrões piscando e dois canhões de luz saindo de trás do telhado. Segue as regras do pixelcore
+ * (art/pixelcore): tons inteiros da paleta única, luz calculada em passos (normal do aro · luz de cima à esquerda) e
+ * nada de halo desenhado em volta dos LEDs.
+ */
+const CAS = {
+  night: ['#05030c', '#080514', '#120c26', '#241a44', '#3d2f6f', '#63559b', '#9a8cc8'],
+  gold: ['#2a1a04', '#8b6e20', '#ddb93b', '#f6d746', '#ffea82', '#fff6c0'],
+  red: ['#2a0610', '#780f29', '#c22045', '#ef4263', '#ff8191', '#ffc0c8'],
+  green: ['#032a22', '#056d58', '#00b894', '#75dbbd', '#b8ffe8'],
+  blue: ['#040824', '#0c217a', '#234acb', '#5b89ff', '#c4d6ff'],
+  orange: ['#3a1a06', '#965822', '#ff9f43', '#ffc082', '#ffe0b8'],
+}
+/** Medidas do cassino, relativas ao chão (G) e ao centro do lote. */
+const CAS_ROOF = 42 // altura do telhado
+const CAS_WHEEL = { dy: 70, r: 24 } // centro da roleta acima do chão e raio externo
+const CAS_BOARD = { top: 77, h: 17 } // painel de LED do letreiro (topo acima do chão e altura)
+const CAS_STRIP = { top: 40, h: 9 } // faixa de LED azul
+const LED_FONT: Record<string, string[]> = {
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+  N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+}
+const ICON_STAR = ['..#..', '.###.', '#####', '.###.', '.#.#.']
+const ICON_DOLLAR = ['.###.', '#.#..', '.###.', '..#.#', '.###.']
+const LIGHT_DIR = [-0.6, -0.8]
+
+/** LEDs do letreiro (x, y relativos ao canto do painel, aceso ou não), calculados uma vez. */
+const casLeds = (() => {
+  const text = 'CASSINO'
+  const out: Array<{ x: number; y: number; on: boolean; col: number }> = []
+  ;[...text].forEach((ch, i) =>
+    LED_FONT[ch].forEach((row, j) =>
+      [...row].forEach((c, k) => out.push({ x: 3 + i * 12 + k * 2, y: 2 + j * 2, on: c === '#', col: i * 5 + k })),
+    ),
+  )
+  return { leds: out, w: 3 * 2 + text.length * 12 - 3, cols: text.length * 5 }
+})()
+
+function cassinoStatic(ctx: Ctx, sg: Ctx, lot: Lot) {
+  const { x, w } = lot
+  const cx = Math.round(x + w / 2)
+  const { night, gold, red, blue, orange } = CAS
+  // fachada térrea: a faixa de LED acima ilumina as duas primeiras fileiras da parede (passos inteiros, sem degradê)
+  rect(ctx, x + 2, G - CAS_ROOF, w - 4, CAS_ROOF, night[3])
+  rect(ctx, x + 2, G - CAS_STRIP.top + CAS_STRIP.h, w - 4, 2, night[5])
+  rect(ctx, x + 2, G - CAS_STRIP.top + CAS_STRIP.h + 2, w - 4, 3, night[4])
+  rect(ctx, x + w - 6, G - CAS_ROOF, 4, CAS_ROOF, night[2]) // lado em sombra
+  // platibanda do telhado
+  rect(ctx, x, G - CAS_ROOF - 3, w, 3, night[4])
+  rect(ctx, x, G - CAS_ROOF - 3, w, 1, night[6])
+  // pilares dourados nas pontas
+  for (const px of [x + 2, x + w - 6]) {
+    rect(ctx, px, G - 30, 4, 30, gold[1])
+    rect(ctx, px, G - 30, 1, 30, gold[3])
+  }
+  // entrada: portal dourado, portas de vidro com luz quente, tapete vermelho
+  rect(ctx, cx - 12, G - 30, 24, 30, gold[2])
+  rect(ctx, cx - 12, G - 30, 24, 1, gold[4])
+  rect(ctx, cx - 10, G - 28, 9, 28, orange[1])
+  rect(ctx, cx + 1, G - 28, 9, 28, orange[1])
+  rect(ctx, cx - 10, G - 28, 9, 11, orange[2])
+  rect(ctx, cx + 1, G - 28, 9, 11, orange[2])
+  rect(ctx, cx - 3, G - 13, 1, 3, gold[5])
+  rect(ctx, cx + 2, G - 13, 1, 3, gold[5])
+  rect(ctx, cx - 14, G - 2, 28, 2, red[2])
+  rect(ctx, cx - 14, G - 2, 28, 1, red[3])
+  // vitrines com caça-níqueis em silhueta e telinhas acesas
+  for (const vx of [x + 10, x + w - 34]) {
+    rect(ctx, vx, G - 25, 24, 16, red[1])
+    rect(ctx, vx, G - 25, 24, 1, gold[2])
+    rect(ctx, vx, G - 10, 24, 1, gold[1])
+    for (let m = 0; m < 3; m++) {
+      const mx = vx + 2 + m * 8
+      rect(ctx, mx, G - 20, 6, 10, night[1])
+      rect(ctx, mx + 1, G - 19, 4, 3, m === 1 ? gold[4] : red[4])
+    }
+  }
+  // faixa de LED: fundo azul com moldura (os ícones acendem no quadro dinâmico)
+  const sy = G - CAS_STRIP.top
+  rect(ctx, x + 1, sy, w - 2, CAS_STRIP.h, blue[1])
+  rect(ctx, x + 1, sy, w - 2, 1, blue[3])
+  rect(ctx, x + 1, sy + CAS_STRIP.h - 1, w - 2, 1, blue[2])
+  // roleta: pedestal e aro dourado com luz calculada pelo normal do aro (o miolo gira no quadro dinâmico)
+  const wy = G - CAS_WHEEL.dy
+  rect(ctx, cx - 7, G - CAS_ROOF - 5, 14, 2, night[4])
+  rect(ctx, cx - 7, G - CAS_ROOF - 5, 14, 1, night[6])
+  for (let py = -CAS_WHEEL.r - 1; py <= CAS_WHEEL.r; py++)
+    for (let px = -CAS_WHEEL.r - 1; px <= CAS_WHEEL.r; px++) {
+      const d = Math.hypot(px + 0.5, py + 0.5)
+      if (d > CAS_WHEEL.r + 1 || d <= 20) continue
+      if (d > CAS_WHEEL.r) {
+        rect(ctx, cx + px, wy + py, 1, 1, night[0])
+        continue
+      }
+      const lit = ((px + 0.5) / d) * LIGHT_DIR[0] + ((py + 0.5) / d) * LIGHT_DIR[1]
+      const tone = lit > 0.55 ? gold[4] : lit > 0.1 ? gold[3] : lit > -0.45 ? gold[2] : gold[1]
+      rect(ctx, cx + px, wy + py, 1, 1, d > 21 ? tone : gold[0])
+    }
+  // painel do letreiro: fundo escuro, moldura dourada e a matriz de LEDs apagados; os acesos vão na camada `signs`
+  const bx = cx - Math.floor(casLeds.w / 2)
+  const by = G - CAS_BOARD.top
+  rect(ctx, bx - 2, by, casLeds.w + 4, CAS_BOARD.h, night[0])
+  rect(ctx, bx - 2, by, casLeds.w + 4, 1, gold[3])
+  rect(ctx, bx - 2, by + CAS_BOARD.h - 1, casLeds.w + 4, 1, gold[1])
+  rect(ctx, bx - 2, by, 1, CAS_BOARD.h, gold[2])
+  rect(ctx, bx + casLeds.w + 1, by, 1, CAS_BOARD.h, gold[1])
+  for (const led of casLeds.leds) rect(ctx, bx + led.x - 2, by + led.y, 1, 1, gold[0])
+  // LED aceso = bloco de 2×2 colado no vizinho (legível em escala fracionada), com 1 px um passo abaixo como textura
+  for (const led of casLeds.leds)
+    if (led.on) {
+      rect(sg, bx + led.x - 2, by + led.y, 2, 2, gold[4])
+      rect(sg, bx + led.x - 1, by + led.y + 1, 1, 1, gold[3])
+    }
+  // canhões de luz no fundo do telhado
+  for (const hx of [x + 8, x + w - 13]) {
+    rect(ctx, hx, G - CAS_ROOF - 6, 5, 3, night[5])
+    rect(ctx, hx + 1, G - CAS_ROOF - 7, 3, 1, CAS.blue[4])
+  }
+}
+
+/** Roleta girando em passos de 1/32 de volta, bolinha no sentido contrário, ícones da faixa e o brilho do letreiro. */
+function cassinoDynamic(ctx: Ctx, sx: number, w: number, t: number, animate: boolean) {
+  const { night, gold, red, green, blue } = CAS
+  const cx = Math.round(sx + w / 2)
+  const wy = G - CAS_WHEEL.dy
+  const boardTop = G - CAS_BOARD.top
+  const boardBottom = boardTop + CAS_BOARD.h
+  const step = animate ? Math.floor(t / 140) : 0
+  const rot = (step / 32) * Math.PI * 2
+  const POCKETS = 16
+  for (let py = -20; py <= 20; py++) {
+    const y = wy + py
+    if (y >= boardTop && y < boardBottom) continue // o letreiro fica na frente da roleta
+    for (let px = -20; px <= 20; px++) {
+      const d = Math.hypot(px + 0.5, py + 0.5)
+      if (d > 20) continue
+      const ang = Math.atan2(py + 0.5, px + 0.5) + rot
+      const slot = Math.floor((((ang / (Math.PI * 2)) % 1) + 1) % 1 * POCKETS)
+      let c: string
+      if (d > 14) c = slot === 0 ? green[2] : slot % 2 ? red[2] : night[1]
+      else if (d > 13) c = gold[1]
+      else if (d <= 2.5) c = gold[4]
+      else c = slot % 4 === 0 ? gold[3] : CAS.orange[1] // raios dourados sobre o miolo de madeira
+      rect(ctx, cx + px, y, 1, 1, c)
+    }
+  }
+  // bolinha: 2×2 px, gira ao contrário na pista das casas
+  const ba = -rot * 1.5 - Math.PI / 2
+  const bxp = Math.round(cx + Math.cos(ba) * 17 - 1)
+  const byp = Math.round(wy + Math.sin(ba) * 17 - 1)
+  if (byp + 2 <= boardTop || byp >= boardBottom) rect(ctx, bxp, byp, 2, 2, gold[5])
+  // faixa de LED: estrelas e cifrões se alternam a cada 0,5 s
+  const sy = G - CAS_STRIP.top + 2
+  const phase = animate ? Math.floor(t / 500) % 2 : 0
+  const n = Math.floor((w - 6) / 9)
+  const x0 = Math.round(sx + (w - (n * 9 - 4)) / 2)
+  for (let i = 0; i < n; i++) {
+    const star = i % 2 === 0
+    const on = star ? phase === 0 : phase === 1
+    bitmap(ctx, star ? ICON_STAR : ICON_DOLLAR, x0 + i * 9, sy, on ? (star ? gold[4] : green[3]) : blue[2])
+  }
+  // brilho que varre o letreiro, uma coluna de LEDs por vez, a cada 3,2 s
+  if (animate) {
+    const sweep = Math.floor((t % 3200) / 40) - 4
+    if (sweep >= 0 && sweep < casLeds.cols) {
+      const bx = cx - Math.floor(casLeds.w / 2)
+      for (const led of casLeds.leds) if (led.on && led.col === sweep) rect(ctx, bx + led.x - 2, boardTop + led.y, 2, 2, gold[5])
     }
   }
 }
 
+/** Dois canhões de luz atrás do telhado, varrendo o céu em sentidos opostos (feixe em 3 faixas, clareando em passos). */
+function cassinoBeams(buf: Px, sx: number, w: number, t: number, animate: boolean) {
+  const base = G - CAS_ROOF - 7
+  ;[
+    { x: sx + 10.5, side: -1 },
+    { x: sx + w - 10.5, side: 1 },
+  ].forEach(({ x, side }, i) => {
+    const q = animate ? Math.floor(t / 100) * 100 : 0
+    const a = side * (0.32 + (animate ? Math.sin(q * 0.0007 + i * Math.PI) * 0.22 : 0))
+    const len = 140
+    const dx = Math.sin(a)
+    const dy = -Math.cos(a)
+    for (let y = Math.max(0, base - len); y < base; y++)
+      for (let px = Math.floor(x - len); px < x + len; px++) {
+        if (px < 0 || px >= buf.w) continue
+        const rx = px - x
+        const ry = y - base
+        const along = rx * dx + ry * dy
+        if (along <= 0 || along >= len) continue
+        const f = along / len
+        if (Math.abs(rx * -dy + ry * dx) > 1.5 + f * 10) continue
+        buf.tint(px, y, PAL.blue[4], f < 0.45 ? 0.32 : f < 0.75 ? 0.2 : 0.1)
+      }
+  })
+}
+
+const N = PAL.night
+const AXIS = G + 14 // linha do espelho do asfalto molhado (quina do meio-fio)
+const LAMP_TOP = G - 46
+
+/** Postes de luz entre alguns lotes (x do poste, em coordenadas do mundo). */
+function lampXs(lots: Lot[]) {
+  return lots.flatMap((lot, i) => (i % 3 === 1 && i < lots.length - 1 ? [lot.x + lot.w + 4] : []))
+}
+
+/** Luzes da rua: letreiros (cor do lote), janelas e portas quentes, cassino, relógio e postes. */
+function streetLights(lots: Lot[], signs: SignLight[]): Array<Light & { lot?: number }> {
+  const lights: Array<Light & { lot?: number }> = signs.map((s) => ({ x: s.x, y: s.y, r: Math.min(64, 30 + s.w / 2), k: 0.9, ramp: rampForColor(s.color), lot: s.lot }))
+  lots.forEach((lot) => {
+    const cx = lot.x + lot.w / 2
+    if (lot.kind === 'biblioteca') for (const wx of [lot.x + 16, lot.x + lot.w - 16]) lights.push({ x: wx, y: G - 24, r: 22, k: 0.6, ramp: 'orange' })
+    if (lot.kind === 'torre') lights.push({ x: cx, y: G - 90, r: 30, k: 0.6, ramp: 'gold' })
+    if (lot.kind === 'bar') lights.push({ x: lot.x + 68, y: G - 34, r: 32, k: 0.7, ramp: 'red' })
+    if (lot.kind === 'cassino') {
+      lights.push({ x: cx, y: G - CAS_BOARD.top + 8, r: 50, k: 0.9, ramp: 'gold' })
+      lights.push({ x: cx, y: G - CAS_STRIP.top + 4, r: 40, k: 0.7, ramp: 'blue' })
+      lights.push({ x: cx, y: G - 14, r: 28, k: 0.7, ramp: 'orange' })
+    }
+  })
+  for (const lx of lampXs(lots)) lights.push({ x: lx - 4, y: LAMP_TOP + 3, r: 56, k: 1, ramp: 'gold', down: true })
+  return lights
+}
+
+type SignLight = { x: number; y: number; w: number; color: string; lot: number }
+let signLog: SignLight[] | null = null
+let boardCtx: Ctx | null = null
+let currentLot = 0
+
+export type CityLayers = {
+  far: Skyline
+  mid: Skyline
+  world: Px
+  /** Letreiros de cada lote (só o tubo e o texto; a placa escura fica no mundo), recortados pelo lote. */
+  signs: Array<{ px: Px; x: number }>
+  /** Recortes do mundo sem a luz de um letreiro que falha, para a poça apagar junto. */
+  patches: Map<number, { px: Px; x: number }>
+  lm: Lightmap
+  puddle: Uint8Array
+  lamps: number[]
+  manholes: number[]
+  worldW: number
+  frame: Px | null
+  dyn: { canvas: HTMLCanvasElement; ctx: Ctx } | null
+}
+
+/** Asfalto (linhas G+17..H): poças sorteadas, mais escuras e mais espelhadas. */
+function puddleMask(worldW: number, rnd: () => number) {
+  const rows = H - (G + 17)
+  const mask = new Uint8Array(worldW * rows)
+  for (let x = 30; x < worldW; x += 60 + Math.floor(rnd() * 70)) {
+    const cy = G + 20 + Math.floor(rnd() * (rows - 6))
+    const rx = 9 + Math.floor(rnd() * 14)
+    const ry = 2 + Math.floor(rnd() * 2)
+    for (let y = cy - ry; y <= cy + ry; y++)
+      for (let px = x - rx; px <= x + rx; px++)
+        if (px >= 0 && px < worldW && y >= G + 17 && y < H && ((px - x) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) mask[(y - G - 17) * worldW + px] = 1
+  }
+  return mask
+}
+
 export function buildLayers(lots: Lot[], worldW: number): CityLayers {
-  const world = canvas(worldW, H)
-  const signs = canvas(worldW, H)
-  const ctx = world.getContext('2d')!
-  const sg = signs.getContext('2d')!
-  // calçada, meio-fio, asfalto com faixas, poças e bueiros
-  rect(ctx, 0, G, worldW, 14, '#241a44')
-  rect(ctx, 0, G, worldW, 1, '#3a2c6a')
-  for (let x = 0; x < worldW; x += 12) rect(ctx, x, G + 1, 1, 13, '#1a1233')
-  rect(ctx, 0, G + 14, worldW, 2, '#4a3a85')
-  rect(ctx, 0, G + 16, worldW, H - G - 16, '#0e0820')
-  for (let x = 4; x < worldW; x += 22) rect(ctx, x, G + 31, 10, 1, 'rgba(255,225,74,.55)')
+  const worldC = canvas(worldW, H)
+  const signsC = canvas(worldW, H)
+  const ctx = worldC.getContext('2d', { willReadFrequently: true })!
+  const sg = signsC.getContext('2d', { willReadFrequently: true })!
   const rnd = rng(80)
-  for (let x = 30; x < worldW; x += 90 + Math.floor(rnd() * 80)) {
-    ctx.fillStyle = 'rgba(80,60,140,.25)'
-    ctx.beginPath()
-    ctx.ellipse(x, G + 24 + Math.floor(rnd() * 16), 14 + rnd() * 10, 2, 0, 0, Math.PI * 2)
-    ctx.fill()
+  signLog = []
+  boardCtx = ctx
+  lots.forEach((lot, i) => {
+    currentLot = i
+    drawLot(ctx, sg, lot, rnd)
+  })
+  const signs = signLog
+  signLog = null
+  boardCtx = null
+
+  // o mundo vira um buffer de pixels: fachadas desenhadas acima + meio-fio e asfalto do padrão pixelcore
+  const base = new Px(worldW, H, 0)
+  base.d.set(ctx.getImageData(0, 0, worldW, H).data)
+  const puddle = puddleMask(worldW, rnd)
+  for (let x = 0; x < worldW; x++) {
+    base.set(x, G + 14, N[5])
+    base.set(x, G + 15, N[4])
+    base.set(x, G + 16, N[0])
+    for (let y = G + 17; y < H; y++) {
+      let c: string = hash(Math.floor(x / 2) * 3.1 + y * 7.7) < 0.12 ? N[2] : N[1]
+      if (y === G + 32 && x % 22 >= 4 && x % 22 < 14) c = PAL.gold[1]
+      if (puddle[(y - G - 17) * worldW + x]) c = N[0]
+      base.set(x, y, c)
+    }
   }
   const manholes: number[] = []
-  for (let x = 140; x < worldW - 40; x += 260) {
-    manholes.push(x)
-    rect(ctx, x - 5, G + 37, 11, 2, '#1d1433')
-    rect(ctx, x - 4, G + 37, 1, 2, '#3a2c55')
-    rect(ctx, x + 1, G + 37, 1, 2, '#3a2c55')
+  for (let mx = 140; mx < worldW - 40; mx += 260) {
+    manholes.push(mx)
+    for (let x = mx - 5; x <= mx + 5; x++) {
+      base.set(x, G + 36, N[2])
+      base.set(x, G + 37, (x - mx) % 3 === 1 ? N[0] : N[3])
+    }
   }
-  lots.forEach((lot) => drawLot(ctx, sg, lot, rnd))
-  const stars = Array.from({ length: 70 }, () => ({ x: rnd() * STAR_TILE, y: rnd() * 100, big: rnd() < 0.12, phase: rnd() * 6 }))
+
+  // luz local: cada px opaco que não é emissor recebe as luzes em passos
+  const lights = streetLights(lots, signs)
+  const lm = buildLightmap(worldW, lights)
+  const light = (src: Px, dst: Px, lmap: Lightmap, x0: number, x1: number, y0: number, y1: number, ox = 0) => {
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const c = src.get(x, y)
+        if (!c || lum(c) > 0.6) continue
+        const hexC = `#${((c[0] << 16) | (c[1] << 8) | c[2]).toString(16).padStart(6, '0')}`
+        dst.set(x - ox, y, litColor(lmap, x, y, hexC))
+      }
+  }
+  const world = new Px(worldW, H, 0)
+  world.d.set(base.d)
+  light(base, world, lm, 0, worldW, 0, H)
+
+  // letreiros que falham: recorte do mundo iluminado sem aquela luz
+  const patches = new Map<number, { px: Px; x: number }>()
+  lights.forEach((L, li) => {
+    if (L.lot === undefined || L.lot % 3 !== 1) return
+    const x0 = Math.max(0, Math.floor(L.x - L.r * 1.2))
+    const x1 = Math.min(worldW, Math.ceil(L.x + L.r * 1.2))
+    const others = buildLightmap(worldW, lights.map((o, oi) => (oi === li ? { ...o, k: 0 } : o)))
+    const px = new Px(x1 - x0, H, 0)
+    for (let y = 0; y < H; y++)
+      for (let x = x0; x < x1; x++) {
+        const c = base.get(x, y)
+        if (c) px.setRGB(x - x0, y, c)
+      }
+    light(base, px, others, x0, x1, Math.max(0, Math.floor(L.y - L.r)), H, x0)
+    patches.set(L.lot, { px, x: x0 })
+  })
+
+  const signData = sg.getImageData(0, 0, worldW, H).data
+  const signLayers = lots.map((lot) => {
+    const x0 = Math.max(0, lot.x - 12)
+    const x1 = Math.min(worldW, lot.x + lot.w + 12)
+    const px = new Px(x1 - x0, H, 0)
+    for (let y = 0; y < H; y++)
+      for (let x = x0; x < x1; x++) {
+        const i = (y * worldW + x) * 4
+        if (signData[i + 3] > 96) px.setRGB(x - x0, y, [signData[i], signData[i + 1], signData[i + 2]])
+      }
+    return { px, x: x0 }
+  })
+
+  const span = worldW + 2600
   return {
-    far: skyline(FAR_TILE, 3, '#120a26', 30, 78, 0.06, false),
-    mid: skyline(MID_TILE, 7, '#1c1038', 40, 96, 0.16, true),
+    far: buildSkyline(span, 3, true),
+    mid: buildSkyline(span, 7, false),
     world,
-    signs,
-    worldW,
-    stars,
+    signs: signLayers,
+    patches,
+    lm,
+    puddle,
+    lamps: lampXs(lots),
     manholes,
+    worldW,
+    frame: null,
+    dyn: null,
   }
 }
 
-function tiled(ctx: Ctx, tile: HTMLCanvasElement, offset: number, viewW: number) {
-  const start = -(((offset % tile.width) + tile.width) % tile.width)
-  for (let x = Math.round(start); x < viewW; x += tile.width) ctx.drawImage(tile, x, 0)
+/** Letreiro aceso? Alguns lotes falham de vez em quando, como neon velho (três estalos de 45 ms). */
+function signOn(i: number, t: number) {
+  if (i % 3 !== 1) return true
+  const phase = (t + i * 1700) % (4200 + i * 600)
+  return phase >= 260 || Math.floor(phase / 45) % 2 === 0
 }
 
-/** Alfa do letreiro: alguns lotes falham de vez em quando, como neon velho. */
-function signAlpha(i: number, t: number) {
-  if (i % 3 !== 1) return 1
-  const phase = (t + i * 1700) % (4200 + i * 600)
-  return phase < 260 ? (Math.floor(phase / 45) % 2 ? 0.2 : 1) : 1
+/** Calçada em perspectiva: juntas verticais apontam para o ponto de fuga no meio da tela, presas ao mundo. */
+function sidewalk(buf: Px, lm: Lightmap, ox: number) {
+  const W = buf.w
+  const vx = W / 2
+  const vy = G - 80
+  for (let y = G; y < G + 14; y++) {
+    const s = (y - vy) / (G + 13 - vy)
+    const joints = new Set<number>()
+    const k0 = Math.floor((vx - (vx - 0) / s - ox) / 15) - 1
+    const k1 = Math.ceil((vx + (W - vx) / s - ox) / 15) + 1
+    for (let k = k0; k <= k1; k++) joints.add(Math.round(vx + (k * 15 + ox - vx) * s))
+    const row = y === G || y === G + 2 || y === G + 5 || y === G + 9
+    for (let x = 0; x < W; x++) buf.set(x, y, litColor(lm, x - ox, y, row || joints.has(x) ? N[2] : N[3]))
+  }
 }
+
+/** Poste: coluna com lado aceso, braço, carcaça e lâmpada (emissora); a luz dele já está no mundo. */
+function lamp(buf: Px, x: number) {
+  for (let y = LAMP_TOP; y < G + 12; y++) {
+    buf.set(x, y, N[3])
+    buf.set(x + 1, y, N[5])
+  }
+  buf.rect(x - 1, G + 11, 4, 2, N[4])
+  for (let i = x - 6; i <= x + 1; i++) buf.set(i, LAMP_TOP - 1, N[4])
+  for (let i = x - 8; i <= x - 2; i++) buf.set(i, LAMP_TOP, N[3])
+  for (let i = x - 7; i <= x - 3; i++) buf.set(i, LAMP_TOP + 1, i === x - 7 || i === x - 3 ? PAL.gold[4] : PAL.gold[5])
+}
+
+/** Asfalto molhado: espelha o que está acima do meio-fio (comprimido 2×; o mais claro de 5 linhas vira risco vertical). */
+function reflect(buf: Px, layers: CityLayers, ox: number, t: number, ripple: boolean) {
+  const W = buf.w
+  const d = buf.d
+  const rip = ripple ? Math.floor(t / 160) : 0
+  for (let y = G + 17; y < H; y++) {
+    const fade = 1 - (y - AXIS) / 46
+    const s = AXIS - (y - AXIS) * 2
+    for (let x = 0; x < W; x++) {
+      const wx = x - ox
+      const pud = wx >= 0 && wx < layers.worldW && layers.puddle[(y - G - 17) * layers.worldW + wx] === 1
+      let sx = x
+      if (pud && ripple && hash(y * 3 + rip) < 0.35) sx += hash(y + rip) < 0.5 ? -1 : 1
+      if (sx < 0 || sx >= W) continue
+      let best = -1
+      let bi = -1
+      for (let k = -2; k <= 2; k++) {
+        const yy = s + k
+        if (yy < 0 || yy >= G + 14) continue
+        const i = (yy * W + sx) * 4
+        const l = (0.3 * d[i] + 0.55 * d[i + 1] + 0.15 * d[i + 2]) / 255
+        if (l > best) {
+          best = l
+          bi = i
+        }
+      }
+      if (bi < 0) continue
+      const streak = pud ? 1 : (hash(wx * 1.7) < 0.55 ? 1 : 0.45) * (y % 3 === 0 ? 0.55 : 1)
+      const r = (pud ? 0.7 : 0.5 * Math.min(1, Math.max(0, (best - 0.28) / 0.45))) * fade * streak
+      if (r < 0.08) continue
+      const j = (y * W + x) * 4
+      const c = rgbOf(mixRGB([d[j], d[j + 1], d[j + 2]], [d[bi], d[bi + 1], d[bi + 2]], r))
+      d[j] = c[0]
+      d[j + 1] = c[1]
+      d[j + 2] = c[2]
+    }
+  }
+}
+
+const TRAFFIC: Array<{ model: CarName; dir: 1 | -1; k: number; yb: number; off: number }> = [
+  { model: 'taxi', dir: -1, k: 2, yb: G + 30, off: 0 },
+  { model: 'hatch', dir: -1, k: 3, yb: G + 30, off: 520 },
+  { model: 'sedan', dir: 1, k: 2, yb: G + 45, off: 300 },
+  { model: 'coupe', dir: 1, k: 1, yb: G + 45, off: 900 },
+]
 
 export function drawFrame(ctx: Ctx, layers: CityLayers, lots: Lot[], cam: number, viewW: number, t: number, animate: boolean) {
-  const sky = ctx.createLinearGradient(0, 0, 0, G)
-  sky.addColorStop(0, '#04020c')
-  sky.addColorStop(0.5, '#140832')
-  sky.addColorStop(0.85, '#3b1150')
-  sky.addColorStop(1, '#6a1a5a')
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, viewW, G)
-
-  const starOff = (((cam * 0.04) % STAR_TILE) + STAR_TILE) % STAR_TILE
-  for (const s of layers.stars) {
-    const x = Math.round(s.x - starOff + (s.x - starOff < -2 ? STAR_TILE : 0))
-    if (x > viewW) continue
-    const a = animate ? 0.45 + 0.55 * Math.abs(Math.sin(t / 900 + s.phase)) : 0.8
-    rect(ctx, x, s.y, s.big ? 2 : 1, s.big ? 2 : 1, `rgba(255,240,220,${a.toFixed(2)})`)
+  if (!layers.frame || layers.frame.w !== viewW) {
+    layers.frame = new Px(viewW, H, 0)
+    const c = canvas(viewW, H)
+    layers.dyn = { canvas: c, ctx: c.getContext('2d', { willReadFrequently: true })! }
   }
-
-  const mx = Math.round(viewW * 0.78 - cam * 0.03)
-  glow(ctx, '#ffd9f0', 14, () => circle(ctx, mx, 28, 10, '#ffe9d0'))
-  rect(ctx, mx - 4, 24, 3, 3, '#f0d0b8')
-  rect(ctx, mx + 2, 31, 2, 2, '#f0d0b8')
-
-  drawSearchlights(ctx, cam, viewW, animate ? t : 0)
-  tiled(ctx, layers.far, cam * 0.2, viewW)
-  fog(ctx, viewW, G - 44, 44, 0.14)
-  tiled(ctx, layers.mid, cam * 0.5, viewW)
-  fog(ctx, viewW, G - 18, 18, 0.1)
-
+  const buf = layers.frame
   const ox = -Math.round(cam)
-  ctx.drawImage(layers.world, ox, 0)
-
+  drawSky(buf, t, cam, animate)
+  const fo = SKYLINE_ORIGIN - Math.round(cam * 0.2)
+  const mo = SKYLINE_ORIGIN - Math.round(cam * 0.5)
+  buf.blit(layers.far.buf, fo)
+  drawSkylineDyn(buf, layers.far, fo, t, animate)
+  buf.blit(layers.mid.buf, mo)
+  drawSkylineDyn(buf, layers.mid, mo, t, animate)
+  lots.forEach((lot) => {
+    const sx = lot.x + ox
+    if (lot.kind === 'cassino' && sx < viewW + 140 && sx + lot.w > -140) cassinoBeams(buf, sx, lot.w, t, animate)
+  })
+  buf.blit(layers.world, ox)
   lots.forEach((lot, i) => {
     const sx = lot.x + ox
+    if (sx > viewW + 70 || sx + lot.w < -70) return
+    const on = !animate || signOn(i, t)
+    const patch = layers.patches.get(i)
+    if (!on && patch) buf.blit(patch.px, patch.x + ox)
+    if (on) buf.blit(layers.signs[i].px, layers.signs[i].x + ox)
+  })
+  sidewalk(buf, layers.lm, ox)
+  for (const lx of layers.lamps) if (lx + ox > -12 && lx + ox < viewW + 12) lamp(buf, lx + ox)
+
+  // detalhes animados dos lotes (relógio, roleta, TVs, gato…) ainda desenhados em canvas e compostos por cima
+  const dyn = layers.dyn!
+  dyn.ctx.clearRect(0, 0, viewW, H)
+  lots.forEach((lot) => {
+    const sx = lot.x + ox
     if (sx > viewW || sx + lot.w < -12) return
-    ctx.globalAlpha = animate ? signAlpha(i, t) : 1
-    ctx.drawImage(layers.signs, lot.x - 12, 0, lot.w + 24, G, sx - 12, 0, lot.w + 24, G)
-    // reflexo do neon no asfalto molhado
-    const refl = ctx.createLinearGradient(0, G + 16, 0, H)
-    refl.addColorStop(0, lot.color + '48')
-    refl.addColorStop(1, lot.color + '00')
-    ctx.fillStyle = refl
-    ctx.fillRect(Math.round(sx + lot.w * 0.25), G + 16, Math.round(lot.w * 0.5), H - G - 16)
-    ctx.globalAlpha = 1
-    drawDynamic(ctx, lot, sx, t, animate)
+    drawDynamic(dyn.ctx, lot, sx, t, animate)
   })
+  buf.over(dyn.ctx.getImageData(0, 0, viewW, H).data, viewW, H, 0, 0)
 
-  people(ctx, lots, cam, viewW, layers.worldW, t, animate)
+  people(buf, layers, lots, ox, t, animate)
+  reflect(buf, layers, ox, t, animate)
   if (animate) {
-    layers.manholes.forEach((wx) => steam(ctx, wx + ox, G + 37, t, wx))
-    drawCars(ctx, cam, layers.worldW, t)
+    const tick = Math.floor(t / TICK)
+    const span = layers.worldW + 200
+    TRAFFIC.map((c) => {
+      const dist = Math.floor(tick / c.k)
+      return { ...c, dist, x: ((((c.off + c.dir * dist) % span) + span) % span) - 100 + ox }
+    })
+      .sort((a, b) => a.yb - b.yb)
+      .forEach((c) => c.x > -80 && c.x < viewW + 40 && drawCar(buf, c.model, c.x, c.yb, c.dir, c.dist))
+    for (const mx of layers.manholes) if (mx + ox > -20 && mx + ox < viewW + 20) steam(buf, mx + ox, G + 35, t)
+    drawRain(
+      buf,
+      t,
+      (x, y) => {
+        const l = lightAt(layers.lm, x - ox, y)
+        return l && l.v > 0.35 ? PAL[l.light.ramp][3] : null
+      },
+      (x, y) => x - ox >= 0 && x - ox < layers.worldW && y >= G + 17 && y < H && layers.puddle[(y - G - 17) * layers.worldW + x - ox] === 1,
+    )
   }
-  if (animate) rain(ctx, viewW, t)
-}
-
-function fog(ctx: Ctx, viewW: number, y: number, h: number, alpha: number) {
-  const g = ctx.createLinearGradient(0, y, 0, y + h)
-  g.addColorStop(0, 'rgba(255,46,147,0)')
-  g.addColorStop(1, `rgba(255,46,147,${alpha})`)
-  ctx.fillStyle = g
-  ctx.fillRect(0, y, viewW, h)
-}
-
-/** Holofotes varrendo o céu atrás do horizonte. */
-function drawSearchlights(ctx: Ctx, cam: number, viewW: number, t: number) {
-  ;[
-    { at: 0.25, speed: 0.00045, phase: 0 },
-    { at: 0.7, speed: 0.00035, phase: 2 },
-  ].forEach((s) => {
-    const bx = viewW * s.at - cam * 0.15
-    const span = viewW * 1.3
-    const x = ((bx % span) + span) % span - viewW * 0.15
-    const a = Math.sin(t * s.speed + s.phase) * 0.45
-    const len = 150
-    const tipX = x + Math.sin(a) * len
-    const tipY = G - 40 - Math.cos(a) * len
-    const beam = ctx.createLinearGradient(x, G - 40, tipX, tipY)
-    beam.addColorStop(0, 'rgba(180,220,255,.16)')
-    beam.addColorStop(1, 'rgba(180,220,255,0)')
-    ctx.fillStyle = beam
-    ctx.beginPath()
-    ctx.moveTo(x - 1, G - 40)
-    ctx.lineTo(tipX - 9 * Math.cos(a), tipY - 9 * Math.sin(a))
-    ctx.lineTo(tipX + 9 * Math.cos(a), tipY + 9 * Math.sin(a))
-    ctx.lineTo(x + 1, G - 40)
-    ctx.fill()
-  })
+  ctx.putImageData(new ImageData(buf.d, viewW, H), 0, 0)
 }
 
 /** Vulto encostado na parede do bar, na escala das pessoas: olha para frente, traga e solta a fumaça (ciclo de 6,4 s). */
@@ -809,16 +1111,9 @@ function drawDynamic(ctx: Ctx, lot: Lot, sx: number, t: number, animate: boolean
     case 'mercearia':
       cat(ctx, sx + lot.w - 14, G - 40, t, animate)
       break
-    case 'cassino': {
-      const step = animate ? Math.floor(t / 130) : 0
-      let k = 0
-      for (let bx = sx + 5; bx < sx + lot.w - 8; bx += 4, k++) {
-        const on = (k + step) % 3 === 0
-        rect(ctx, bx, G - 66, 1, 1, on ? '#ffe14a' : '#4a3a2a')
-        rect(ctx, bx, G - 43, 1, 1, on ? '#ffe14a' : '#4a3a2a')
-      }
+    case 'cassino':
+      cassinoDynamic(ctx, sx, lot.w, t, animate)
       break
-    }
     case 'tvs': {
       for (let i = 0; i < 4; i++) {
         const seed = animate ? Math.floor(t / 110) + i * 7 : i * 7
@@ -832,189 +1127,10 @@ function drawDynamic(ctx: Ctx, lot: Lot, sx: number, t: number, animate: boolean
   }
 }
 
-/** Vapor saindo do bueiro. */
-function steam(ctx: Ctx, x: number, y: number, t: number, seed: number) {
-  for (let i = 0; i < 4; i++) {
-    const p = ((t / 2600 + i / 4 + seed * 0.13) % 1)
-    ctx.fillStyle = `rgba(200,190,230,${(0.18 * (1 - p)).toFixed(2)})`
-    ctx.beginPath()
-    ctx.arc(x + Math.sin(p * 5 + i) * 3, y - p * 26, 2 + p * 6, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
-const CARS = [
-  { lane: G + 19, dir: -1, speed: 0.045, offset: 0, body: '#ffe14a', roof: '#d4b020', taxi: true },
-  { lane: G + 27, dir: 1, speed: 0.06, offset: 300, body: '#2b1650', roof: '#2b1650', taxi: false },
-  { lane: G + 27, dir: 1, speed: 0.05, offset: 900, body: '#b3123b', roof: '#7a0c28', taxi: false },
-]
-
-/** Carros dos anos 80 nas duas mãos da rua. */
-function drawCars(ctx: Ctx, cam: number, worldW: number, t: number) {
-  const span = worldW + 200
-  CARS.forEach((car) => {
-    const wx = ((((car.offset + car.dir * t * car.speed) % span) + span) % span) - 100
-    const x = Math.round(wx - cam)
-    ctx.save()
-    ctx.translate(x, car.lane)
-    if (car.dir < 0) ctx.scale(-1, 1)
-    rect(ctx, 0, 3, 34, 6, car.body)
-    rect(ctx, 7, -2, 18, 5, car.roof)
-    rect(ctx, 9, -1, 6, 3, 'rgba(20,228,245,.5)')
-    rect(ctx, 17, -1, 6, 3, 'rgba(20,228,245,.5)')
-    if (car.taxi) rect(ctx, 13, -4, 6, 2, '#fff6c0')
-    rect(ctx, 4, 8, 6, 3, '#000')
-    rect(ctx, 24, 8, 6, 3, '#000')
-    rect(ctx, 0, 4, 2, 2, '#ff2e4d')
-    rect(ctx, 33, 4, 1, 2, '#fff6c0')
-    const beam = ctx.createLinearGradient(34, 0, 70, 0)
-    beam.addColorStop(0, 'rgba(255,246,192,.35)')
-    beam.addColorStop(1, 'rgba(255,246,192,0)')
-    ctx.fillStyle = beam
-    ctx.beginPath()
-    ctx.moveTo(34, 4)
-    ctx.lineTo(70, 0)
-    ctx.lineTo(70, 11)
-    ctx.fill()
-    ctx.restore()
-  })
-}
-
-/** Hash determinístico 0..1, para sortear sem guardar estado entre frames. */
-function hash(n: number) {
-  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453
-  return x - Math.floor(x)
-}
-
-/** Três camadas de chuva (fundo fino e lento, frente longa e rápida), inclinadas pelo vento. */
-const RAIN_LAYERS = [
-  { n: 46, speed: 0.11, len: 3, alpha: 0.14, wind: 0.16, floor: [G + 1, G + 15] },
-  { n: 30, speed: 0.19, len: 6, alpha: 0.22, wind: 0.2, floor: [G + 14, G + 34] },
-  { n: 12, speed: 0.3, len: 10, alpha: 0.34, wind: 0.24, floor: [G + 28, H - 2] },
-]
-const SPLASH_MS = 240
-
-/** Chuva com respingos: cada gota cai até o chão sorteado e abre uma coroa que se desfaz. */
-function rain(ctx: Ctx, viewW: number, t: number) {
-  RAIN_LAYERS.forEach((layer, li) => {
-    const splashes: Array<[number, number, number]> = []
-    ctx.strokeStyle = `rgba(190,205,255,${layer.alpha})`
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    for (let i = 0; i < layer.n; i++) {
-      const seed = li * 1000 + i
-      const ground = layer.floor[0] + hash(seed) * (layer.floor[1] - layer.floor[0])
-      const fall = (ground + layer.len) / layer.speed
-      const cycle = fall + SPLASH_MS
-      const local = t + hash(seed + 0.37) * cycle
-      const k = Math.floor(local / cycle)
-      const tc = local - k * cycle
-      const x0 = hash(seed * 7.1 + k * 13.7) * (viewW + 40) - 20 - layer.wind * ground
-      if (tc < fall) {
-        const y = tc * layer.speed - layer.len
-        const x = x0 + layer.wind * y
-        ctx.moveTo(Math.round(x) + 0.5, Math.round(y))
-        ctx.lineTo(Math.round(x + layer.wind * layer.len) + 0.5, Math.round(y + layer.len))
-      } else splashes.push([Math.round(x0 + layer.wind * ground), Math.round(ground), (tc - fall) / SPLASH_MS])
-    }
-    ctx.stroke()
-    for (const [x, y, p] of splashes) {
-      const a = (layer.alpha * 1.6 * (1 - p)).toFixed(2)
-      const r = 1 + p * (2 + li * 1.5)
-      ctx.strokeStyle = `rgba(200,215,255,${a})`
-      ctx.beginPath()
-      ctx.ellipse(x + 0.5, y + 0.5, r, r * 0.35, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      if (p < 0.6) {
-        const hop = Math.round(Math.sin(p * Math.PI) * (2 + li))
-        ctx.fillStyle = `rgba(210,225,255,${a})`
-        ctx.fillRect(x - 1 - Math.round(p * 3), y - hop, 1, 1)
-        ctx.fillRect(x + 1 + Math.round(p * 3), y - hop, 1, 1)
-      }
-    }
-  })
-}
-
-type Look = { skin: string; hair: string; hairStyle: number; top: string; bottom: string; shoes: string }
-
-const SKINS = ['#f1c9a5', '#d9a679', '#a8724a', '#6b4428', '#4a2e1c']
-const HAIRS = ['#1a0f0a', '#5a3018', '#e8c070', '#c0392b', '#2a1a3a']
-const TOPS = [...NEON, '#f4efe0', '#6c5ce7', '#2b2b38']
-const BOTTOMS = ['#2d3a8c', '#1a1a24', '#5a2a6a', '#3a5a8a', '#4a3a2a']
-
-/** Aparência sorteada pela semente, levemente escurecida pela noite. */
-function lookFor(seed: number): Look {
-  const pick = <T,>(list: T[], salt: number) => list[Math.floor(hash(seed * 3.3 + salt) * list.length)]
-  const night = (c: string) => mix(c, BG, 0.18)
-  return {
-    skin: night(pick(SKINS, 1)),
-    hair: night(pick(HAIRS, 2)),
-    hairStyle: Math.floor(hash(seed + 9.1) * 4),
-    top: night(pick(TOPS, 3)),
-    bottom: night(pick(BOTTOMS, 4)),
-    shoes: pick(['#f4efe0', '#1a1a24', '#ff2e93'], 5),
-  }
-}
-
-type Pose = 'walk' | 'skate' | 'stand'
-
-/** Pessoa em pixel art (~17 px), de perfil, com os pés em (x, y); `phase` 0..1 anima o passo. */
-function person(ctx: Ctx, x: number, y: number, look: Look, phase: number, pose: Pose, dir: 1 | -1) {
-  ctx.save()
-  ctx.translate(Math.round(x), Math.round(y))
-  ctx.scale(dir, 1)
-  const s = Math.sin(phase * Math.PI * 2)
-  const lean = pose === 'skate' ? 1 : 0
-  const shade = mix(look.bottom, '#000000', 0.3)
-  const foot = (fx: number) => {
-    if (pose === 'skate') {
-      rect(ctx, fx - 1, -1, 3, 1, '#ff2e93')
-      rect(ctx, fx - 1, 0, 1, 1, '#ffe14a')
-      rect(ctx, fx + 1, 0, 1, 1, '#ffe14a')
-    } else rect(ctx, fx, -1, 2, 1, look.shoes)
-  }
-  if (pose === 'skate') {
-    // perna de apoio reta, a outra empurra para trás
-    const back = -1 - Math.round(Math.abs(s) * 3)
-    rect(ctx, 1, -6, 1, 5, look.bottom)
-    for (let i = 0; i < 5; i++) rect(ctx, Math.round(back + ((1 - back) * (4 - i)) / 4) - 1, -6 + i, 1, 1, shade)
-    foot(back)
-    foot(1)
-  } else {
-    const a = pose === 'walk' ? Math.round(s * 1.5) : 0
-    rect(ctx, a, -6, 1, 5, look.bottom)
-    rect(ctx, 1 - a, -6, 1, 5, shade)
-    foot(a)
-    foot(1 - a)
-  }
-  rect(ctx, -1 + lean, -12, 3, 6, look.top)
-  const sleeve = mix(look.top, '#000000', 0.25)
-  if (pose === 'skate') {
-    rect(ctx, lean - 2, -11, 2, 1, sleeve)
-    rect(ctx, lean + 2, -10 + Math.round(s), 2, 1, sleeve)
-  } else {
-    const hx = pose === 'walk' ? Math.round(-s * 1.5) : 0
-    rect(ctx, hx, -11, 1, 4, sleeve)
-    rect(ctx, hx, -7, 1, 1, look.skin)
-  }
-  rect(ctx, -1 + lean, -15, 3, 3, look.skin)
-  rect(ctx, 1 + lean, -14, 1, 1, '#1a0f0a')
-  const hx = -1 + lean
-  if (look.hairStyle === 0) {
-    rect(ctx, hx, -16, 3, 1, look.hair)
-    rect(ctx, hx, -15, 1, 2, look.hair)
-  } else if (look.hairStyle === 1) {
-    rect(ctx, hx, -16, 3, 1, look.hair)
-    rect(ctx, hx - 1, -15, 2, 5, look.hair)
-  } else if (look.hairStyle === 2) {
-    rect(ctx, hx - 1, -18, 5, 3, look.hair)
-    rect(ctx, hx - 1, -15, 1, 2, look.hair)
-  } else {
-    rect(ctx, hx, -16, 3, 1, look.top)
-    rect(ctx, hx + 3, -16, 1, 1, look.top)
-    rect(ctx, hx, -15, 1, 1, look.hair)
-  }
-  ctx.restore()
+/** Luz de borda de uma pessoa: a fonte dominante na altura do peito acende o contorno do lado dela. */
+function rimAt(lm: Lightmap, wx: number, y: number, dir: 1 | -1): Rim {
+  const l = lightAt(lm, Math.round(wx), y - 14)
+  return l && l.v > 0.4 ? { c: PAL[l.light.ramp][3], back: (l.light.x - wx) * dir < 0 } : null
 }
 
 /** Patinadores circulando pela calçada, nas duas direções. */
@@ -1040,9 +1156,12 @@ const VISIT_CYCLE = 13000
 const WALK_SPEED = 0.014
 const DOOR_MS = 650
 
-/** Clientes: saem de uma porta, andam pela calçada e entram em outra loja próxima; depois somem até o próximo ciclo. */
-function visitors(ctx: Ctx, lots: Lot[], ox: number, viewW: number, t: number) {
+type Walker = { wx: number; y: number; seed: number; pose: Pose; dir: 1 | -1; t: number; door?: { x: number; p: number } }
+
+/** Clientes: saem de uma porta, andam pela calçada e entram em outra loja próxima; parte deles leva guarda-chuva. */
+function visitors(lots: Lot[], t: number): Walker[] {
   const doors = lots.flatMap((lot) => (DOORS[lot.kind] ? [DOORS[lot.kind]!(lot)] : []))
+  const out: Walker[] = []
   for (let i = 0; i < VISITORS; i++) {
     const local = t + (i * VISIT_CYCLE) / VISITORS + hash(i) * 2000
     const k = Math.floor(local / VISIT_CYCLE)
@@ -1052,56 +1171,60 @@ function visitors(ctx: Ctx, lots: Lot[], ox: number, viewW: number, t: number) {
     const to = near.length ? near[Math.floor(hash(i * 17 + k * 3.1) * near.length)] : from
     const walk = Math.abs(to - from) / WALK_SPEED
     const dir = to >= from ? 1 : -1
-    const look = lookFor(i * 101 + k)
-    const doorLight = (dx: number, p: number) => {
-      const a = (0.4 * Math.sin(p * Math.PI)).toFixed(2)
-      rect(ctx, dx + ox - 4, G - 20, 9, 20, `rgba(255,207,106,${a})`)
-    }
-    let x: number
-    let y = G + 5
-    if (tc < DOOR_MS) {
-      const p = tc / DOOR_MS
-      doorLight(from, p)
-      x = from
-      y = G + 1 + Math.round(p * 4)
-    } else if (tc < DOOR_MS + walk) {
-      x = from + dir * (tc - DOOR_MS) * WALK_SPEED
-    } else if (tc < DOOR_MS * 2 + walk) {
+    const seed = i * 101 + k
+    const pose: Pose = hash(seed + 0.5) < 0.3 ? 'umbrella' : 'walk'
+    if (tc < DOOR_MS) out.push({ wx: from, y: G + 1 + Math.round((tc / DOOR_MS) * 4), seed, pose, dir, t: tc, door: { x: from, p: tc / DOOR_MS } })
+    else if (tc < DOOR_MS + walk) out.push({ wx: from + dir * (tc - DOOR_MS) * WALK_SPEED, y: G + 5, seed, pose, dir, t: tc })
+    else if (tc < DOOR_MS * 2 + walk) {
       const p = (tc - DOOR_MS - walk) / DOOR_MS
-      doorLight(to, p)
-      x = to
-      y = G + 5 - Math.round(p * 4)
-    } else continue
-    if (x + ox < -10 || x + ox > viewW + 10) continue
-    person(ctx, x + ox, y, look, tc / 520, 'walk', dir)
+      out.push({ wx: to, y: G + 5 - Math.round(p * 4), seed, pose, dir, t: tc, door: { x: to, p } })
+    }
   }
+  return out
 }
 
-/** Fila na porta da boate, com o segurança ao lado; de vez em quando alguém olha para trás. */
-function boateQueue(ctx: Ctx, lot: Lot, sx: number, t: number, animate: boolean) {
-  const door = sx + lot.w / 2 - 2
-  for (let j = 5; j >= 0; j--) {
-    const turn = animate && hash(j * 5 + Math.floor(t / 2300)) > 0.82
-    const shift = animate && hash(j * 9 + Math.floor(t / 1700)) > 0.75 ? 1 : 0
-    person(ctx, door - 16 - j * 7 + shift, G + 4, lookFor(500 + j), 0, 'stand', turn ? -1 : 1)
-  }
-  const bouncer: Look = { skin: '#6b4428', hair: '#1a0f0a', hairStyle: 0, top: '#0b0b12', bottom: '#0b0b12', shoes: '#000000' }
-  person(ctx, door + 12, G + 4, bouncer, 0, 'stand', -1)
-  rect(ctx, door + 11, G - 8, 4, 1, '#3a2a40')
-}
-
-/** Todas as pessoas, de trás para a frente: fila, clientes e patinadores. */
-function people(ctx: Ctx, lots: Lot[], cam: number, viewW: number, worldW: number, t: number, animate: boolean) {
-  const ox = -Math.round(cam)
+/** Todas as pessoas, de trás para a frente: fila da boate com o segurança, clientes e patinadores. */
+function people(buf: Px, layers: CityLayers, lots: Lot[], ox: number, t: number, animate: boolean) {
+  const all: Walker[] = []
   const boate = lots.find((lot) => lot.kind === 'boate')
-  if (boate) boateQueue(ctx, boate, boate.x + ox, t, animate)
-  if (!animate) return
-  visitors(ctx, lots, ox, viewW, t)
-  const span = worldW + 40
-  SKATERS.forEach((sk) => {
-    const wx = ((((sk.off + sk.dir * t * sk.speed) % span) + span) % span) - 20
-    const x = wx + ox
-    if (x < -12 || x > viewW + 12) return
-    person(ctx, x, sk.y, lookFor(sk.seed), t / 900 + sk.seed, 'skate', sk.dir)
-  })
+  if (boate) {
+    const door = boate.x + boate.w / 2 - 2
+    for (let j = 5; j >= 0; j--) {
+      const turn = animate && hash(j * 5 + Math.floor(t / 2300)) > 0.82
+      const shift = animate && hash(j * 9 + Math.floor(t / 1700)) > 0.75 ? 1 : 0
+      all.push({ wx: door - 18 - j * 9 + shift, y: G + 4, seed: 500 + j, pose: j === 2 ? 'phone' : 'stand', dir: turn ? -1 : 1, t: animate ? t : 0 })
+    }
+    all.push({ wx: door + 14, y: G + 4, seed: -1, pose: 'stand', dir: -1, t: animate ? t : 0 })
+  }
+  if (animate) {
+    all.push(...visitors(lots, t).map((v) => ({ ...v, t })))
+    const span = layers.worldW + 40
+    for (const sk of SKATERS)
+      all.push({ wx: ((((sk.off + sk.dir * t * sk.speed) % span) + span) % span) - 20, y: sk.y, seed: sk.seed, pose: 'skate', dir: sk.dir, t })
+  }
+  all.sort((a, b) => a.y - b.y)
+  for (const p of all) {
+    const x = Math.round(p.wx + ox)
+    if (x < -14 || x > buf.w + 14) continue
+    // porta aberta: o vão acende em laranja enquanto a pessoa entra ou sai
+    if (p.door) {
+      const k = 0.5 * Math.sin(p.door.p * Math.PI)
+      for (let y = G - 26; y < G; y++) for (let dx = -4; dx <= 4; dx++) buf.tint(Math.round(p.door.x + ox) + dx, y, PAL.orange[3], k)
+    }
+    const look = p.seed < 0 ? BOUNCER : lookFor(p.seed)
+    person(buf, x, p.y, look, p.pose, p.t, p.dir, rimAt(layers.lm, p.wx, p.y, p.dir), Math.abs(p.seed))
+  }
+}
+
+/** Segurança da boate: roupa preta, óculos escuros. */
+const BOUNCER: Look = {
+  ...lookFor(7),
+  skin: 1,
+  outfit: 'jacket',
+  top: [PAL.night[0], PAL.night[1], PAL.night[2], PAL.night[3]],
+  inner: [PAL.fur[3], PAL.fur[4], PAL.fur[5], PAL.fur[5]],
+  pants: [PAL.night[0], PAL.night[1], PAL.night[2], PAL.night[3]],
+  shorts: false,
+  style: 'buzz',
+  acc: 'shades',
 }

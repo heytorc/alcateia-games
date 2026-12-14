@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pilotos da rua — pixelcore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  body { background: #0a0618; color: #d8d0f0; font: 14px/1.5 'Share Tech Mono', monospace; margin: 0; padding: 24px; }
+  h1, h2 { font-family: Silkscreen, monospace; font-weight: 400; color: #ff84b9; margin: 0 0 6px; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; }
+  section { margin: 0 0 36px; max-width: 760px; }
+  p { margin: 0 0 10px; color: #a89cc8; }
+  canvas { display: block; image-rendering: pixelated; border: 1px solid #241a44; margin: 0 0 6px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  button { font: inherit; background: #241a44; color: #fff; border: 1px solid #6c5ce7; padding: 4px 12px; cursor: pointer; }
+  ul { margin: 0 0 10px 18px; padding: 0; color: #a89cc8; }
+</style>
+</head>
+<body>
+<h1>Pilotos da rua</h1>
+<div class="row"><button id="pause">Pausar</button><span>Todos os painéis em pixels inteiros, ampliados 3× sem suavização.</span></div>
+
+<section>
+  <h2>Atual (referência)</h2>
+  <p>A rua de hoje, com o mesmo código do app, ampliada 2×.</p>
+  <canvas id="atual"></canvas>
+</section>
+
+<section>
+  <h2>1. Céu</h2>
+  <ul>
+    <li>Faixas da rampa do céu, com pontilhado só na emenda (sem degradê).</li>
+    <li>A lua acende o ar em volta (um passo a mais na rampa), sem blur. Ela tem volume e crateras.</li>
+    <li>As nuvens finas passam na frente da lua. As estrelas cintilam em 3 níveis e os holofotes giram em passos.</li>
+  </ul>
+  <canvas id="ceu"></canvas>
+</section>
+
+<section>
+  <h2>2. Prédios ao fundo</h2>
+  <ul>
+    <li>Dois planos com parallax (0,2 e 0,5): cada prédio sai de uma receita com variação (telhado reto, platibanda, escalonado, caixa d'água ou antena), sem tile repetido.</li>
+    <li>A face direita recebe a lua e a esquerda fica na sombra. A névoa magenta sobe do chão, mais forte no plano distante.</li>
+    <li>Janelas em grupos de 2 px. Algumas TVs piscam, as antenas têm luz vermelha e os letreiros acendem o próprio telhado.</li>
+  </ul>
+  <canvas id="predios"></canvas>
+</section>
+
+<section>
+  <h2>3. Neon e luz local</h2>
+  <ul>
+    <li>Sem shadowBlur: cada letreiro, vitrine e poste ilumina a parede e a calçada em até 3 passos, com a cor da fonte.</li>
+    <li>O BAR falha de vez em quando e a luz dele na parede apaga junto. O toldo faz sombra na parede.</li>
+  </ul>
+  <canvas id="neon"></canvas>
+</section>
+
+<section>
+  <h2>4. Rua molhada</h2>
+  <ul>
+    <li>Calçada em perspectiva, com juntas apontando para o ponto de fuga, e meio-fio com quina acesa.</li>
+    <li>O asfalto espelha o que está acima, em riscos verticais: só as coisas claras aparecem, e as poças espelham mais.</li>
+    <li>O vapor do bueiro sobe em aglomerados pontilhados, levado pelo mesmo vento da chuva.</li>
+  </ul>
+  <canvas id="rua"></canvas>
+</section>
+
+<section>
+  <h2>5. Chuva</h2>
+  <ul>
+    <li>Três camadas em pixels inteiros (curta e fosca ao fundo, longa e clara na frente), todas inclinadas pelo mesmo vento, com rajada a cada 7 s.</li>
+    <li>As gotas da frente pegam a cor da luz que atravessam. Os respingos têm 3 quadros, e nas poças abrem ondinhas e tremem o reflexo.</li>
+  </ul>
+  <canvas id="chuva"></canvas>
+</section>
+
+<section>
+  <h2>6. Carros</h2>
+  <ul>
+    <li>Quatro modelos dos anos 80: táxi, sedã, hatch e cupê. Cada um tem cintura acesa, lateral em 3 tons, vidro com reflexo e frisos.</li>
+    <li>As rodas giram em 4 posições conforme a distância, e a suspensão balança 1 px.</li>
+    <li>O farol ilumina o asfalto e o ar à frente. A lanterna deixa uma poça vermelha, e o carro reflete no chão molhado.</li>
+  </ul>
+  <canvas id="modelos"></canvas>
+  <canvas id="carros"></canvas>
+</section>
+
+<section>
+  <h2>7. Pessoas</h2>
+  <ul>
+    <li>Cerca de 20 px de altura, acima do mínimo de 14 px da skill. O passo tem 8 quadros, com balanço de 1 px na cabeça.</li>
+    <li>O lado de trás fica um tom abaixo. Quem passa sob um letreiro ganha a borda iluminada na cor dele.</li>
+    <li>Poses: andando, de guarda-chuva, de skate (empurrando), parada respirando e mexendo no celular (a tela acende o rosto).</li>
+  </ul>
+  <canvas id="quadros"></canvas>
+  <canvas id="pessoas"></canvas>
+</section>
+
+<section>
+  <h2>Tudo junto</h2>
+  <p>Os planos empilhados como na Home: céu, os dois planos de prédios, a fachada de teste, pessoas, carros, vapor e chuva.</p>
+  <canvas id="tudo"></canvas>
+</section>
+
+<script type="module">
+import * as A from './atual.js'
+import { P, Px, G, H, W, TOP, TICK, drawSky, buildSkyline, drawSkylineDyn, drawStreet, drawRain, drawCar, CAR_MODELS, person, lookFor } from './pilotos.js'
+
+const S = 3
+function panel(id, w, h, scale = S) {
+  const c = document.getElementById(id)
+  c.width = w; c.height = h
+  c.style.width = w * scale + 'px'; c.style.height = h * scale + 'px'
+  return c.getContext('2d')
+}
+const put = (ctx, buf, crop = 0) => ctx.putImageData(new ImageData(buf.d, buf.w, buf.h), 0, -crop)
+
+// atual
+const old = A.layoutLots()
+const oldCtx = panel('atual', 380, A.SCENE_H, 2)
+let oldLayers = A.buildLayers(old.lots, old.worldW)
+document.fonts.load('8px Silkscreen').then(() => (oldLayers = A.buildLayers(old.lots, old.worldW)))
+
+const ceu = panel('ceu', W, G)
+const predios = panel('predios', W, G)
+const neon = panel('neon', W, G + 18 - TOP)
+const rua = panel('rua', W, H - TOP)
+const chuva = panel('chuva', W, H - TOP)
+const carros = panel('carros', W, H - (G - 24))
+const pessoas = panel('pessoas', W, G + 18 - (G - 46))
+const tudo = panel('tudo', W, H)
+const modelos = panel('modelos', W, 26)
+const quadros = panel('quadros', W, 80)
+
+const far = buildSkyline(W + 120, 3, true)
+const mid = buildSkyline(W + 240, 7, false)
+
+const pan = (t, max) => {
+  const p = (t / 26000) % 2
+  return Math.round((p < 1 ? p : 2 - p) * max)
+}
+
+function skyAndCity(buf, t, cam) {
+  drawSky(buf, t, cam)
+  const fo = -Math.round(cam * 0.2), mo = -Math.round(cam * 0.5)
+  buf.blit(far.buf, fo); drawSkylineDyn(buf, far, fo, t)
+  buf.blit(mid.buf, mo); drawSkylineDyn(buf, mid, mo, t)
+}
+
+// folhas estáticas: modelos de carro e quadros das pessoas
+{
+  const b = new Px(W, 26, 0)
+  b.rect(0, 0, W, 26, P.night[1])
+  ;['taxi', 'sedan', 'hatch', 'coupe'].forEach((m, i) => drawCar(b, m, 8 + i * 58, 22, 1, 0))
+  put(modelos, b)
+  const q = new Px(W, 80, 0)
+  q.rect(0, 0, W, 80, P.night[2])
+  q.rect(0, 36, W, 3, P.night[3])
+  q.rect(0, 77, W, 3, P.night[3])
+  const look = lookFor(3)
+  for (let f = 0; f < 8; f++) person(q, 10 + f * 16, 36, look, 'walk', f * 90, 1, null, 0)
+  person(q, 150, 36, lookFor(15), 'umbrella', 0, 1, null, 0)
+  person(q, 178, 36, lookFor(27), 'skate', 300, 1, null, 0)
+  person(q, 202, 36, lookFor(33), 'phone', 0, 1, null, 0)
+  person(q, 226, 36, lookFor(8), 'walk', 0, -1, null, 0)
+  for (let i = 0; i < 12; i++) person(q, 10 + i * 19.5, 77, lookFor(50 + i * 7), 'stand', 0, i % 2 ? -1 : 1, null, i)
+  put(quadros, q)
+}
+
+const bufs = {
+  ceu: new Px(W, G, 0), predios: new Px(W, G, 0),
+  neon: new Px(W, H - TOP, TOP), rua: new Px(W, H - TOP, TOP), chuva: new Px(W, H - TOP, TOP),
+  carros: new Px(W, H - TOP, TOP), pessoas: new Px(W, H - TOP, TOP), tudo: new Px(W, H, 0),
+}
+let paused = false, frozen = 0, offset = 0
+document.getElementById('pause').onclick = (e) => {
+  paused = !paused
+  e.target.textContent = paused ? 'Continuar' : 'Pausar'
+  if (paused) frozen = performance.now() - offset
+  else offset = performance.now() - frozen
+}
+
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (paused) return
+  const t = Math.floor((now - offset) / TICK) * TICK
+  // atual
+  const span = old.worldW - 380
+  A.drawFrame(oldCtx, oldLayers, old.lots, pan(t, span), 380, t, true)
+
+  drawSky(bufs.ceu, t, 0); put(ceu, bufs.ceu)
+  skyAndCity(bufs.predios, t, pan(t, 400)); put(predios, bufs.predios)
+  drawStreet(bufs.neon, t, {}); put(neon, bufs.neon)
+  drawStreet(bufs.rua, t, { steam: true }); put(rua, bufs.rua)
+  drawStreet(bufs.chuva, t, { steam: true, rain: true }); put(chuva, bufs.chuva)
+  drawStreet(bufs.carros, t, { cars: true }); put(carros, bufs.carros, G - 24 - TOP)
+  drawStreet(bufs.pessoas, t, { people: true }); put(pessoas, bufs.pessoas, G - 46 - TOP)
+
+  const all = bufs.tudo
+  skyAndCity(all, t, pan(t, 400))
+  const st = bufs.rua
+  const lm = drawStreet(st, t, { people: true, cars: true, steam: true })
+  all.d.set(st.d, TOP * W * 4)
+  drawRain(all, t, lm)
+  put(tudo, all)
+}
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>

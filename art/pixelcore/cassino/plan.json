@@ -1,0 +1,693 @@
+{
+ "version": 1,
+ "size": [
+  160,
+  180
+ ],
+ "scene": [
+  160,
+  180
+ ],
+ "seed": 1,
+ "tones": "local",
+ "source": {
+  "kind": "brief"
+ },
+ "palette": {
+  "colors": [
+   262416,
+   656667,
+   1182758,
+   1775151,
+   2367287,
+   524316,
+   1115689,
+   1839160,
+   2563395,
+   3287630,
+   1574971,
+   2759509,
+   4009839,
+   5326467,
+   6774168,
+   1769475,
+   2752777,
+   3803668,
+   4659745,
+   5515566,
+   8152064,
+   12361728,
+   16769354,
+   16775541,
+   16775554,
+   8022272,
+   12232520,
+   16771714,
+   16775834,
+   16775842,
+   5130374,
+   8288705,
+   11709951,
+   15394559,
+   15921151,
+   7098368,
+   10715904,
+   14530875,
+   16774022,
+   16775059,
+   4063238,
+   5963799,
+   7868201,
+   9384256,
+   10964312,
+   8454173,
+   11996735,
+   15680099,
+   16743312,
+   16756671,
+   6815758,
+   9699369,
+   12722245,
+   15095145,
+   16744591,
+   721698,
+   1510707,
+   2366020,
+   3221841,
+   4143199
+  ],
+  "ramps": {
+   "r1": [
+    262416,
+    656667,
+    1182758,
+    1775151,
+    2367287
+   ],
+   "r2": [
+    524316,
+    1115689,
+    1839160,
+    2563395,
+    3287630
+   ],
+   "r3": [
+    1574971,
+    2759509,
+    4009839,
+    5326467,
+    6774168
+   ],
+   "r4": [
+    1769475,
+    2752777,
+    3803668,
+    4659745,
+    5515566
+   ],
+   "r5": [
+    8152064,
+    12361728,
+    16769354,
+    16775541,
+    16775554
+   ],
+   "r6": [
+    8022272,
+    12232520,
+    16771714,
+    16775834,
+    16775842
+   ],
+   "r7": [
+    5130374,
+    8288705,
+    11709951,
+    15394559,
+    15921151
+   ],
+   "r8": [
+    7098368,
+    10715904,
+    14530875,
+    16774022,
+    16775059
+   ],
+   "r9": [
+    4063238,
+    5963799,
+    7868201,
+    9384256,
+    10964312
+   ],
+   "r10": [
+    8454173,
+    11996735,
+    15680099,
+    16743312,
+    16756671
+   ],
+   "r11": [
+    6815758,
+    9699369,
+    12722245,
+    15095145,
+    16744591
+   ],
+   "r12": [
+    721698,
+    1510707,
+    2366020,
+    3221841,
+    4143199
+   ]
+  }
+ },
+ "planes": [
+  {
+   "name": "play",
+   "depth": 0,
+   "value": [
+    10,
+    100
+   ]
+  },
+  {
+   "name": "mid",
+   "depth": 0.5,
+   "value": [
+    14,
+    30
+   ]
+  },
+  {
+   "name": "far",
+   "depth": 1,
+   "value": [
+    10,
+    26
+   ]
+  },
+  {
+   "name": "sky",
+   "depth": 1,
+   "value": [
+    20,
+    60
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "skyline",
+   "plane": "far",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.3,
+     1,
+     0.45
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "pattern": {
+     "cell": 0.03,
+     "kind": "cells"
+    },
+    "cast": "none"
+   },
+   "tone": 1182758
+  },
+  {
+   "id": "predios",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.22,
+     1,
+     0.52
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r2",
+    "body": 2,
+    "pattern": {
+     "kind": "panels",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 1839160
+  },
+  {
+   "id": "torre",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.1625,
+     0.056,
+     0.675,
+     0.678
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r3",
+    "body": 2,
+    "pattern": {
+     "cell": 0.06,
+     "kind": "panels"
+    },
+    "cast": "form"
+   },
+   "tone": 4009839
+  },
+  {
+   "id": "janelas",
+   "plane": "play",
+   "role": "opening",
+   "shape": {
+    "box": [
+     0.22,
+     0.1,
+     0.56,
+     0.22
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "pattern": {
+     "cell": 0.04,
+     "kind": "cells"
+    },
+    "cast": "none"
+   },
+   "tone": 1182758
+  },
+  {
+   "id": "base",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.17,
+     0.511,
+     0.65,
+     0.222
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r4",
+    "body": 2,
+    "pattern": {
+     "kind": "boards",
+     "cell": 0.03
+    },
+    "cast": "form"
+   },
+   "tone": 3803668
+  },
+  {
+   "id": "marquise",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.19,
+     0.367,
+     0.6,
+     0.133
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "cast": "form"
+   },
+   "tone": 1182758
+  },
+  {
+   "id": "letreiro",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.26,
+     0.405,
+     0.48,
+     0.035
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r5",
+    "body": 2,
+    "emis": 110,
+    "cast": "none"
+   },
+   "tone": 16769354
+  },
+  {
+   "id": "lampadas",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.2,
+     0.47,
+     0.58,
+     0.012
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "emis": 100,
+    "cast": "none"
+   },
+   "tone": 16771714
+  },
+  {
+   "id": "placa",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.125,
+     0.11,
+     0.06,
+     0.33
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r7",
+    "body": 2,
+    "emis": 110,
+    "cast": "none"
+   },
+   "tone": 11709951
+  },
+  {
+   "id": "portal",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.41,
+     0.578,
+     0.15,
+     0.156
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r8",
+    "body": 2,
+    "cast": "form"
+   },
+   "tone": 14530875
+  },
+  {
+   "id": "porta",
+   "plane": "play",
+   "role": "opening",
+   "shape": {
+    "box": [
+     0.425,
+     0.59,
+     0.12,
+     0.144
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r9",
+    "body": 2,
+    "cast": "none"
+   },
+   "tone": 7868201
+  },
+  {
+   "id": "vitrine-e",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.2,
+     0.578,
+     0.1375,
+     0.1
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r10",
+    "body": 2,
+    "emis": 95,
+    "cast": "none"
+   },
+   "tone": 15680099
+  },
+  {
+   "id": "vitrine-d",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.66,
+     0.578,
+     0.1375,
+     0.1
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r10",
+    "body": 2,
+    "emis": 95,
+    "cast": "none"
+   },
+   "tone": 15680099
+  },
+  {
+   "id": "tapete",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.4,
+     0.722,
+     0.175,
+     0.011
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r11",
+    "body": 2,
+    "cast": "form"
+   },
+   "tone": 12722245
+  },
+  {
+   "id": "calcada",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.733,
+     1,
+     0.078
+    ]
+   },
+   "form": {
+    "kind": "plane",
+    "pitch": 70,
+    "horizon": 0.4
+   },
+   "material": {
+    "ramp": "r12",
+    "body": 2,
+    "pattern": {
+     "kind": "tiles",
+     "cell": 0.03
+    },
+    "cast": "slab"
+   },
+   "tone": 2366020
+  },
+  {
+   "id": "asfalto",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.811,
+     1,
+     0.189
+    ]
+   },
+   "form": {
+    "kind": "plane",
+    "pitch": 80,
+    "horizon": 0.4
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "pattern": {
+     "kind": "grain",
+     "cell": 0.03
+    },
+    "light": {
+     "reflect": 0.6,
+     "gloss": 0.7
+    },
+    "cast": "slab"
+   },
+   "tone": 1182758
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 120,
+   "elevation": 50,
+   "behind": false,
+   "color": 7109320,
+   "intensity": 0.35
+  },
+  "fill": {
+   "near": 0.3,
+   "far": 0.42
+  },
+  "haze": {
+   "color": 2759258,
+   "from": 0.2,
+   "to": 0.6
+  },
+  "lamps": [
+   {
+    "plane": "play",
+    "color": 16769354,
+    "radius": 0.3,
+    "x": 0.5,
+    "y": 0.43
+   },
+   {
+    "plane": "play",
+    "color": 10656766,
+    "radius": 0.3,
+    "x": 0.155,
+    "y": 0.27
+   },
+   {
+    "plane": "play",
+    "color": 16731501,
+    "radius": 0.18,
+    "x": 0.27,
+    "y": 0.63
+   },
+   {
+    "plane": "play",
+    "color": 16731501,
+    "radius": 0.18,
+    "x": 0.73,
+    "y": 0.63
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.811,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "torre",
+   "box": [
+    0.16,
+    0.05,
+    0.68,
+    0.32
+   ],
+   "shape": "torre"
+  },
+  {
+   "name": "marquise",
+   "box": [
+    0.19,
+    0.36,
+    0.6,
+    0.14
+   ],
+   "shape": "marquise"
+  },
+  {
+   "name": "entrada",
+   "box": [
+    0.19,
+    0.57,
+    0.62,
+    0.17
+   ],
+   "shape": "portal"
+  },
+  {
+   "name": "rua",
+   "box": [
+    0,
+    0.73,
+    1,
+    0.27
+   ],
+   "shape": "asfalto"
+  }
+ ]
+}
