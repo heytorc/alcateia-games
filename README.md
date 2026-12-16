@@ -16,6 +16,7 @@ Hub de jogos rápidos, mobile-first e instalável como PWA, no estilo "Neon Arca
 - **Quem seria mais provável?:** sala multiplayer em que aparece uma pergunta (tabela `words`, jogo `provavel`, com cópia local) e cada um vota em quem da sala combina mais com ela, inclusive em si mesmo. A tela mostra quem já votou, mas não em quem; quando todos votam (ou o anfitrião decide), os votos são revelados. No fim, o placar mostra o mais votado da noite.
 - **Batata quente:** sala multiplayer em que uma bomba com tempo oculto passa de mão em mão. Quem está com a batata (sempre visível) a passa de um de dois jeitos, definidos pelo anfitrião no lobby: **aleatório** (agita o celular ou toca na mesa, e o anfitrião sorteia o destino: nunca o portador atual e, com mais de 3 jogadores, nunca o anterior) ou **com mira** (segura o dedo na mesa, uma seta sai da bomba e, ao soltar sobre um jogador, a bomba é lançada nele; vale qualquer jogador, inclusive o anterior). O tempo da bomba é sorteado pelo anfitrião entre 3 s × N e 8 s × N (N = jogadores) e não aparece na tela de ninguém. A bomba é um sprite pixel art que respira, fica ao lado do portador, desliza até o próximo a cada passe e explode sobre o avatar de quem perdeu. Quem explode perde 1 ponto; o anfitrião escolhe de 1 a 20 rodadas no lobby e vence quem somar mais pontos.
 - **Stop:** sala multiplayer no estilo Stop/Adedonha. O anfitrião escolhe de 3 a 12 categorias (18 prontas, como Nome, Animal e CEP, ou criadas na hora), as rodadas (1 a 20), o tempo de cada uma (30 a 300 s) e os pontos por resposta (1 a 100). Cada rodada sorteia uma letra sem repetir (sem K, Q, W, X, Y e Z), que aparece em destaque com uma contagem de 3 segundos antes de liberar os cards de resposta; quem preenche todas as categorias pode apertar **STOP!** e encerrar a rodada para todos, senão ela acaba no tempo. Nos dois casos, todos veem a placa de STOP em tela cheia e, depois de alguns segundos (ou quando o anfitrião toca em Continuar), começa a revisão, uma categoria por vez, que o anfitrião avança para a turma discutir cada pergunta. Na revisão, respostas vazias ou com outra letra são anuladas automaticamente e qualquer jogador toca numa resposta alheia para votar que ela não vale: com votos de mais da metade dos outros jogadores presentes, ela é anulada. Cada resposta válida vale os pontos da sala; pódio parcial entre rodadas e pódio final.
+- **Quase Lá:** sala multiplayer de chutar números. Cada rodada traz uma pergunta de conhecimentos gerais com resposta numérica (240 perguntas em seis categorias) e todos chutam num teclado numérico. Depois a turma vota, só pelo apelido, em quem chutou pior. Na revelação, os dígitos da resposta acendem um a um: o chute mais próximo ganha 2 pontos e cada voto no pior chutador real vale 1. O anfitrião define de 3 a 20 rodadas e liga ou desliga o limite de tempo (10 a 60 s para chutar; a votação leva 15 s). Lobby com PIN e QR code, pódio parcial entre rodadas e, no fim, pódio, confete e o prêmio de Pior Chutador da noite.
 - **Ordem silenciosa:** sala cooperativa (inspirada em The Mind): no nível N cada jogador recebe N cartas de 1 a 100 e o grupo precisa jogá-las em ordem crescente sem conversar; cada um só joga a sua carta mais baixa. Jogar enquanto outro tinha uma menor custa uma das 3 vidas e descarta as cartas menores. O último nível depende do número de jogadores (12 com 2, 10 com 3, 8 com 4 ou mais); o anfitrião distribui as cartas e valida as jogadas. Os jogadores ficam em volta de uma mesa de cartas: tocar na própria carta mais baixa a joga, e ela desliza até o centro; num erro, as cartas da rodada embaralham e reaparecem na ordem certa, com as fora de ordem em neon vermelho.
 
 ## Rua dos jogos
@@ -26,7 +27,7 @@ Abaixo do título da tela inicial fica uma rua neon dos anos 80 em pixel art 2.5
 
 A tela inicial exibe a configuração de perfil até o nome ser definido. Depois disso, nome e avatar ficam disponíveis na navbar e podem ser editados por um diálogo, que também define a transição de página. Além dos avatares sugeridos, o seletor permite escolher emojis personalizados e mantém os últimos 24 emojis únicos usados no armazenamento local.
 
-Os jogos multiplayer (Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Batata quente, Palavras proibidas, Quem seria mais provável?, Stop e Ordem silenciosa) usam esse perfil automaticamente ao entrar em uma sala.
+Os jogos multiplayer (Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Batata quente, Palavras proibidas, Quem seria mais provável?, Stop, Quase Lá e Ordem silenciosa) usam esse perfil automaticamente ao entrar em uma sala.
 
 As salas abertas aparecem na tela de entrada de cada jogo multiplayer enquanto o anfitrião permanece no lobby. A descoberta acontece por Presence no Supabase Realtime (canal `rooms:<jogo>`), sem banco de dados adicional. Uma sala é identificada por um PIN, também aceito na URL (`?pin=`), e o app lembra a última sala para reconectar.
 
@@ -63,7 +64,7 @@ Perfil, avatares personalizados, transição de página, configurações, prefer
   - `Share Tech Mono` (corpo)
   - `Silkscreen` (títulos e números, estética pixel de jogos: `.font-game-pixel`)
 - **Estado**: Zustand para configurações e preferências
-- **Realtime**: Supabase Realtime (Presence e Broadcast) para Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Palavras proibidas, Quem seria mais provável?, Stop e Ordem silenciosa
+- **Realtime**: Supabase Realtime (Presence e Broadcast) para Impostor, Cofre, Tempo certo, Campo minado, Reflexo, Palavras proibidas, Quem seria mais provável?, Stop, Quase Lá e Ordem silenciosa
 - **Animações**: `motion`
 - **Validação**: Zod para configuração de salas
 - **Utilitários**: `emoji-picker-react` (avatar personalizado) e `canvas-confetti` (celebrações)
@@ -78,7 +79,7 @@ src/
   pages/            HomePage e pages/games/ (um arquivo por jogo)
   components/       Shell, GameHeader, ErrorPage, BottomSheet, NeonSlider, IconCounter, diálogos…; games/ (GameButton, CityStreet, DrawStage, DigitalTimer, PartialPodium, ChannelKnob, JoinRoomDialog, RoomDirectory…); ui/ = shadcn
   hooks/            useMediaQuery, useOnline, useRestoreRoom
-  lib/              store (Zustand), realtime (Supabase), audio, utils (+ testes), cena da rua (`city-scene`), regras do Campo Minado, do Reflexo, da Batata quente, do Palavras Proibidas, do Quem seria mais provável?, do Stop e da Ordem silenciosa
+  lib/              store (Zustand), realtime (Supabase), audio, utils (+ testes), cena da rua (`city-scene`), regras do Campo Minado, do Reflexo, da Batata quente, do Palavras Proibidas, do Quem seria mais provável?, do Stop, do Quase Lá e da Ordem silenciosa
   constants/        catálogos: games, palavras do Impostor e da Mega senha (fallback e semente da tabela `words`)
   hooks/            useWords (palavras via Supabase com cache), useOnline, useRestoreRoom, useMediaQuery
 supabase/           words.sql (tabela de palavras com RLS de leitura)
@@ -119,7 +120,7 @@ VITE_SUPABASE_ANON_KEY=sua-chave-publica \
 npm run dev
 ```
 
-Sem essas variáveis, os jogos multiplayer exibem a tela "Salas online fora do ar" (503). Não coloque uma service role key no frontend. As salas usam canais efêmeros; as tabelas são `words` (palavras do Impostor e da Mega senha e perguntas do Quem seria mais provável?, criada com `supabase/words.sql` e populada a partir de `src/constants/impostor-words.ts`, `password-words.ts` e `provavel-words.ts`) e `taboo_cards` (cartas do Palavras proibidas, `supabase/taboo_cards.sql`, semente em `src/constants/taboo-cards.ts`). Sem elas o app usa as listas embutidas.
+Sem essas variáveis, os jogos multiplayer exibem a tela "Salas online fora do ar" (503). Não coloque uma service role key no frontend. As salas usam canais efêmeros; as tabelas são `words` (palavras do Impostor e da Mega senha e perguntas do Quem seria mais provável?, criada com `supabase/words.sql` e populada a partir de `src/constants/impostor-words.ts`, `password-words.ts` e `provavel-words.ts`) `taboo_cards` (cartas do Palavras proibidas, `supabase/taboo_cards.sql`, semente em `src/constants/taboo-cards.ts`) e `chuta_questions` (perguntas do Quase Lá, `supabase/chuta_questions.sql`, semente em `src/constants/chuta-questions.ts`). Sem elas o app usa as listas embutidas.
 
 | Jogo | Canal | Eventos de Broadcast |
 |---|---|---|
@@ -131,6 +132,7 @@ Sem essas variáveis, os jogos multiplayer exibem a tela "Salas online fora do a
 | Quem seria mais provável? | `provavel:<pin>` | `update-config`, `round-start`, `vote`, `reveal`, `back-to-lobby`, `game-finished`, `room-closed` |
 | Palavras proibidas | `proibidas:<pin>` | `update-config`, `round-start`, `turn-result`, `back-to-lobby`, `game-finished`, `room-closed` |
 | Stop | `stop:<pin>` | `update-config` (também anunciado ao criar a sala), `round-start` (`letter`, categorias, tempo, pontos, `totals`, `startedAt`), `stop` (`by`, ou `null` no fim do tempo), `answers`, `review` (respostas de todos), `review-step` (categoria em discussão), `invalid-vote`, `round-score`, `back-to-lobby`, `game-finished`, `room-closed` |
+| Quase Lá | `chuta:<pin>` | `update-config` (também anunciado ao criar a sala), `round-start` (`question`, `used`, config, `totals`, `stats`, `startedAt`), `guess`, `vote-open`, `vote`, `reveal` (chutes, votos, ganhos e placar), `back-to-lobby`, `game-finished`, `room-closed` |
 | Cofre | `number:<pin>` | `update-config`, `start` (`code`, `startedAt`, `playerIds`, vidas), `guess` (`ms`), `back-to-lobby`, `room-closed` |
 | Ordem silenciosa | `ordem:<pin>` | `state` (estado completo, do anfitrião), `sync-request`, `play-request`, `room-closed` |
 
@@ -155,7 +157,7 @@ npm run build  # build PWA de produção
 npm run preview # serve o build para testar PWA/offline
 ```
 
-Os testes cobrem `src/lib/utils.ts`, as regras do Campo Minado (`src/lib/campo-minado-rules.ts`), do Reflexo (`src/lib/reflexo-rules.ts`), da Batata quente (`src/lib/batata-rules.ts`), do Palavras proibidas (`src/lib/proibidas-rules.ts`), do Quem seria mais provável? (`src/lib/provavel-rules.ts`), do Stop (`src/lib/stop-rules.ts`) e da Ordem silenciosa (`src/lib/ordem-silenciosa-rules.ts`), além dos catálogos de palavras, cartas e perguntas; a lógica dos jogos e do Realtime é validada manualmente (use duas abas ou dispositivos para o multiplayer).
+Os testes cobrem `src/lib/utils.ts`, as regras do Campo Minado (`src/lib/campo-minado-rules.ts`), do Reflexo (`src/lib/reflexo-rules.ts`), da Batata quente (`src/lib/batata-rules.ts`), do Palavras proibidas (`src/lib/proibidas-rules.ts`), do Quem seria mais provável? (`src/lib/provavel-rules.ts`), do Stop (`src/lib/stop-rules.ts`), do Quase Lá (`src/lib/chuta-rules.ts`) e da Ordem silenciosa (`src/lib/ordem-silenciosa-rules.ts`), além dos catálogos de palavras, cartas e perguntas; a lógica dos jogos e do Realtime é validada manualmente (use duas abas ou dispositivos para o multiplayer).
 
 ## Publicação no GitHub Pages
 

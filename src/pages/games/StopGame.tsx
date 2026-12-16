@@ -943,7 +943,7 @@ export function StopGame() {
           {header(true)}
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
             <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} />
+            <WolfFieldLobby players={roster} room={room} />
             <dl aria-label="Configurações da sala" className="grid w-full max-w-[420px] grid-cols-4 gap-2">
               {[
                 ["Rodadas", config.roundCount],

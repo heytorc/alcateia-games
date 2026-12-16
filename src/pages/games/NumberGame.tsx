@@ -582,7 +582,7 @@ export function NumberGame() {
           />
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
             <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} />
+            <WolfFieldLobby players={roster} room={room} />
             <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
               <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
                 <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Dígitos</dt>

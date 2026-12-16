@@ -3,6 +3,8 @@ import { impostorCategories, wordBank } from './impostor-words'
 import { megaPasswordCategories, megaPasswordWords } from './password-words'
 import { tabooCards } from './taboo-cards'
 import { provavelCategories, provavelQuestions } from './provavel-words'
+import { chutaQuestions, type ChutaCategory } from './chuta-questions'
+import { MAX_DIGITS } from '@/lib/chuta-rules'
 import { defaultStopCategories, STOP_CATEGORY_MAX_LENGTH, STOP_MIN_CATEGORIES, stopCategories } from './stop-categories'
 
 const catalogs = [
@@ -81,5 +83,34 @@ describe('categorias do Stop', () => {
   it('cabem no limite de tamanho e o padrão respeita o mínimo', () => {
     expect(stopCategories.filter((category) => category.length > STOP_CATEGORY_MAX_LENGTH)).toEqual([])
     expect(defaultStopCategories.length).toBeGreaterThanOrEqual(STOP_MIN_CATEGORIES)
+  })
+})
+
+describe('perguntas do Quase Lá', () => {
+  it('tem volume suficiente e não repete pergunta', () => {
+    expect(chutaQuestions.length).toBeGreaterThanOrEqual(240)
+    const texts = chutaQuestions.map((question) => question.text)
+    expect(texts.filter((text, index) => texts.indexOf(text) !== index)).toEqual([])
+  })
+
+  it('tem resposta inteira, positiva, que cabe no teclado, e unidade', () => {
+    const invalid = chutaQuestions.filter(
+      (question) =>
+        !Number.isInteger(question.answer) ||
+        question.answer <= 0 ||
+        String(question.answer).length > MAX_DIGITS ||
+        !question.unit.trim() ||
+        !question.text.endsWith('?') ||
+        question.text !== question.text.trim(),
+    )
+    expect(invalid).toEqual([])
+  })
+
+  it('cobre as seis categorias com pelo menos 35 perguntas e as três dificuldades', () => {
+    const categories: ChutaCategory[] = ['geografia', 'historia', 'ciencia', 'cultura-pop', 'esportes', 'corpo-humano']
+    for (const category of categories) {
+      expect(chutaQuestions.filter((question) => question.category === category).length).toBeGreaterThanOrEqual(35)
+    }
+    expect(new Set(chutaQuestions.map((question) => question.difficulty))).toEqual(new Set(['facil', 'media', 'dificil']))
   })
 })

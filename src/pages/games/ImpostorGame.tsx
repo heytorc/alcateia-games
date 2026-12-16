@@ -300,7 +300,7 @@ export function ImpostorGame() {
         ) : gamePhase === "LOBBY" ? (
           <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
               <h2 className={roomHeadingClass}>Lobby da alcateia</h2>
-              <WolfFieldLobby players={roster} />
+              <WolfFieldLobby players={roster} room={room} />
               {isHost ? (
                 <GameActions>
                   <GameButton variant="game" onClick={start}>

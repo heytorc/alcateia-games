@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/realtime";
 import type { TabooCard } from "@/constants/taboo-cards";
+import type { ChutaQuestion } from "@/constants/chuta-questions";
 
 type WordGame = "impostor" | "password" | "provavel";
 
@@ -84,6 +85,24 @@ export function useTabooCards(fallback: TabooCard[]) {
   return useCatalog("alcateia-taboo-cards", fallback, isTabooCard, () =>
     fetchAll<TabooCard>((from, to) =>
       supabase!.from("taboo_cards").select("word, forbidden").order("id").range(from, to),
+    ),
+  );
+}
+
+const isChutaQuestion = (value: unknown): value is ChutaQuestion =>
+  typeof value === "object" &&
+  value !== null &&
+  isString((value as ChutaQuestion).text) &&
+  Number.isInteger((value as ChutaQuestion).answer) &&
+  isString((value as ChutaQuestion).unit) &&
+  isString((value as ChutaQuestion).category) &&
+  isString((value as ChutaQuestion).difficulty);
+
+/** Perguntas do Quase Lá na tabela `chuta_questions` (cache em `alcateia-chuta-questions`). */
+export function useChutaQuestions(fallback: ChutaQuestion[]) {
+  return useCatalog("alcateia-chuta-questions", fallback, isChutaQuestion, () =>
+    fetchAll<ChutaQuestion>((from, to) =>
+      supabase!.from("chuta_questions").select("text, answer, unit, category, difficulty").order("id").range(from, to),
     ),
   );
 }

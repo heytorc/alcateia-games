@@ -29,3 +29,8 @@ wolf-rpg/
 docs/
 # Jogo em construção, sem rota
 src/pages/games/MineswecherGame.tsx
+
+# pixelcore: cópia do motor por projeto e saídas de trabalho (regeneráveis)
+art/pixelcore/*/engine/
+art/pixelcore/*/shots/
+art/pixelcore/out/
