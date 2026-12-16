@@ -48,7 +48,7 @@ export function LettersGame() {
   };
   return (
     <GameLayout
-      title="Sortear letras"
+      title="Letras"
       onSettings={() => setSettingsOpen(true)}
       onReset={reset}
       resetOpen={resetOpen}

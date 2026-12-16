@@ -34,7 +34,7 @@ import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -44,7 +44,7 @@ import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import { BatataTable } from "@/components/games/BatataTable";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 
 type RoundStartPayload = { round: number; totalRounds: number; holder: string; scores: Scores; passMode?: PassMode };
 type HolderPayload = { holder: string; previous: string };
@@ -697,50 +697,35 @@ export function BatataGame() {
   if (round === 0)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Batata quente"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
-              {[
-                ["Rodadas", String(roundCount)],
-                ["Passe", PASS_MODE_LABELS[passMode]],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                  <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
-                  <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            {isHost ? (
-              <GameActions>
+          <RoomLobby
+            game="batata"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+              action={
                 <GameButton variant="game" disabled={playerIds.length < MIN_PLAYERS} onClick={() => startRound(1)}>
                   <Play /> Iniciar
                 </GameButton>
-                {sensorButton}
-              </GameActions>
-            ) : (
-              <>
-                <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-                {sensorButton && <GameActions>{sensorButton}</GameActions>}
-              </>
-            )}
-            {isHost && playerIds.length < MIN_PLAYERS && (
-              <small className="text-xs text-[#bcb5cf]">Chame pelo menos mais um jogador para começar.</small>
-            )}
-            {passMode === "random" && (shake.denied || shake.insecure) && (
-              <small className="text-xs text-[#bcb5cf]">
-                {shake.insecure
-                  ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata."
-                  : "Sensor bloqueado: use o botão para passar a batata."}
-              </small>
-            )}
+              }
+              tags={[`${roundCount} rodadas`, `Passe: ${PASS_MODE_LABELS[passMode]}`]}
+              extra={sensorButton}
+              hint={
+                <>
+                  {isHost && playerIds.length < MIN_PLAYERS && <span className="block">Chame pelo menos mais um jogador para começar.</span>}
+                  {passMode === "random" && (shake.denied || shake.insecure) && (
+                    <span className="block">
+                      {shake.insecure ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata." : "Sensor bloqueado: use o botão para passar a batata."}
+                    </span>
+                  )}
+                </>
+              }>
             <RoomDirectory
               game="batata"
               isHosting={isHost}
@@ -751,7 +736,7 @@ export function BatataGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}

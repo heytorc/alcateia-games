@@ -18,7 +18,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWords } from "@/hooks/useWords";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -26,7 +26,7 @@ import { GameButton } from "@/components/games/GameButton";
 import { LedSign } from "@/components/games/LedSign";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { provavelQuestions as bundledQuestions } from "@/constants/provavel-words";
 
 type RoundStartPayload = { round: number; totalRounds: number; question: string; totals: Record<string, number> };
@@ -412,7 +412,7 @@ export function ProvavelGame() {
       <Shell>
         <main className="w-full px-5 md:px-10">
           <GameHeader
-            title="Quem seria mais provável?"
+            title="Quem seria?"
             actions={
               !isDesktop && (
                 <RoomDirectory
@@ -494,7 +494,7 @@ export function ProvavelGame() {
     return (
       <Shell>
         <main className={roomPageClass}>
-          <GameHeader title="Quem seria mais provável?" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <GameHeader title="Quem seria?" room={{ pin: room, players: roster }} leave={leaveConfig} />
           <section className="mx-auto my-[35px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
             <Trophy className="text-[#fdcb6e]" size={48} />
             <Badge variant="outline">RESULTADO FINAL</Badge>
@@ -516,34 +516,25 @@ export function ProvavelGame() {
   if (round === 0)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
-            title="Quem seria mais provável?"
+            title="Quem seria?"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[260px] grid-cols-1 gap-2">
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Perguntas</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{roundCount}</dd>
-              </div>
-            </dl>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => startRound(1)}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
-            {isHost && playerIds.length < 2 && (
-              <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 2 jogadores na sala.</small>
-            )}
+          <RoomLobby
+            game="provavel"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => startRound(1)}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${roundCount} perguntas`]}
+            hint={isHost && playerIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
             <RoomDirectory
               game="provavel"
               isHosting={isHost}
@@ -554,7 +545,7 @@ export function ProvavelGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}
@@ -579,7 +570,7 @@ export function ProvavelGame() {
   return (
     <Shell>
       <main className={roomPageClass}>
-        <GameHeader title="Quem seria mais provável?" room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <GameHeader title="Quem seria?" room={{ pin: room, players: roster }} leave={leaveConfig} />
         <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-8">
           <LedSign className="w-full max-w-[220px] text-center">
             {round}/{roundCount}

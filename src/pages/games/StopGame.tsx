@@ -32,7 +32,7 @@ import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -41,7 +41,7 @@ import { LedSign } from "@/components/games/LedSign";
 import { BottomSheet } from "@/components/BottomSheet";
 import { PartialPodium, podiumOrder, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import {
   defaultStopCategories,
   STOP_CATEGORY_MAX_LENGTH,
@@ -939,35 +939,21 @@ export function StopGame() {
   if (!game)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           {header(true)}
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[420px] grid-cols-4 gap-2">
-              {[
-                ["Rodadas", config.roundCount],
-                ["Tempo", `${config.seconds}s`],
-                ["Pontos", config.points],
-                ["Categ.", config.categories.length],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                  <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
-                  <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="max-w-[420px] text-sm text-[#c9c4dd]">{config.categories.join(" · ")}</p>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={presentIds.length < 2} onClick={() => startRound(1)}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
-            {isHost && presentIds.length < 2 && <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 2 jogadores na sala.</small>}
+          <RoomLobby
+            game="stop"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={presentIds.length < 2} onClick={() => startRound(1)}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${config.roundCount} rodadas`, `${config.seconds}s`, `${config.points} pontos`, `${config.categories.length} categorias`]}
+            hint={isHost && presentIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
+            <p className="max-w-[420px] text-sm text-muted-foreground">{config.categories.join(" · ")}</p>
             <RoomDirectory
               game="stop"
               isHosting={isHost}
@@ -978,7 +964,7 @@ export function StopGame() {
               rounds={config.roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           {configSheet(settingsOpen, closeSettings, "Configurações da sala", "As mudanças valem para todos os jogadores da sala.", "Salvar alterações", saveSettings)}
         </main>
       </Shell>

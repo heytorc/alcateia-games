@@ -39,7 +39,7 @@ export function WeightGame() {
   };
   return (
     <GameLayout
-      title="Sortear peso"
+      title="Peso"
       onSettings={() => setSettingsOpen(true)}
       onReset={() => {
         setResult(null);

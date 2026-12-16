@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, LogIn, Play, Plus, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
+import { Check, LogIn, Play, Plus, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { motion, useReducedMotion } from "motion/react";
-import { QRCodeSVG } from "qrcode.react";
 import { useNavigate } from "react-router-dom";
 import { celebrate, GameActions, GameDialogFooter, GameHeader, SettingRow, Shell, Switch } from "@/components";
 import { BottomSheet } from "@/components/BottomSheet";
@@ -18,8 +17,8 @@ import { NumPad } from "@/components/games/NumPad";
 import { PartialPodium, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { chutaCategoryLabel, chutaDifficultyLabel, chutaQuestions, type ChutaQuestion } from "@/constants/chuta-questions";
 import { useChutaQuestions } from "@/hooks/useWords";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
@@ -472,16 +471,6 @@ export function ChutaGame() {
 
   const joinUrl = room ? `${window.location.origin}${import.meta.env.BASE_URL}chuta?pin=${room}` : "";
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(joinUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* sem permissão da área de transferência: o link continua no QR */
-    }
-  };
-
   const shareResult = async () => {
     const [first] = computeStandings(totals);
     const worst = nightWorst(stats);
@@ -745,37 +734,20 @@ export function ChutaGame() {
     const timeText = config.timed ? `${config.seconds} s por chute` : "sem limite de tempo";
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader title="Quase Lá" room={{ pin: room, players: roster }} onSettings={isHost ? openSettings : undefined} leave={leaveConfig} />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <div className="flex w-full max-w-[420px] items-center gap-4 rounded-md border-2 border-[#4a34a8] bg-[#150d33] p-4 text-left">
-              <div className="rounded-md bg-white p-2">
-                <QRCodeSVG value={joinUrl} size={104} role="img" aria-label="QR code para entrar na sala" />
-              </div>
-              <div className="flex min-w-0 flex-col gap-2">
-                <span className="text-xs text-[#9b97b2]">Leia o QR ou use o PIN {room} para entrar.</span>
-                <GameButton size="sm" variant="special" onClick={copyLink}>
-                  {copied ? <Check /> : <Copy />} {copied ? "Copiado!" : "Copiar link"}
-                </GameButton>
-              </div>
-            </div>
-            <ul aria-label="Configurações da sala" className="flex flex-wrap justify-center gap-2 text-xs">
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">{config.rounds} rodadas</li>
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">{timeText}</li>
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">≈ {estimateMinutes(config)} min</li>
-            </ul>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={presentIds.length < 3} onClick={() => startRound(1)}>
-                  <Play /> Começar jogo
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião começar o jogo.</p>
-            )}
-            {isHost && presentIds.length < 3 && <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 3 jogadores na sala.</small>}
+          <RoomLobby
+            game="chuta"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={presentIds.length < 3} onClick={() => startRound(1)}>
+                <Play /> Começar jogo
+              </GameButton>
+            }
+            tags={[`${config.rounds} rodadas`, timeText, `≈ ${estimateMinutes(config)} min`]}
+            hint={isHost && presentIds.length < 3 && "É preciso pelo menos 3 jogadores na sala."}>
             <RoomDirectory
               game="chuta"
               isHosting={isHost}
@@ -786,7 +758,7 @@ export function ChutaGame() {
               rounds={config.rounds}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}

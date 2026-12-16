@@ -15,8 +15,8 @@ import { LedSign } from "@/components/games/LedSign";
 import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { tabooCards as bundledCards, type TabooCard } from "@/constants/taboo-cards";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOnline } from "@/hooks/useOnline";
@@ -483,7 +483,7 @@ export function ProibidasGame() {
       <Shell>
         <main className="w-full px-5 md:px-10">
           <GameHeader
-            title="Palavras proibidas"
+            title="Proibidas"
             actions={
               !isDesktop && (
                 <RoomDirectory
@@ -565,7 +565,7 @@ export function ProibidasGame() {
     return (
       <Shell>
         <main className={roomPageClass}>
-          <GameHeader title="Palavras proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
           <section className="mx-auto my-[35px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
             <Trophy className="text-[#fdcb6e]" size={48} />
             <Badge variant="outline">RESULTADO FINAL</Badge>
@@ -592,38 +592,25 @@ export function ProibidasGame() {
   if (!game)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
-            title="Palavras proibidas"
+            title="Proibidas"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Rodadas</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{roundCount}</dd>
-              </div>
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Tempo</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{mode === "timed" ? `${seconds}s` : "Livre"}</dd>
-              </div>
-            </dl>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => startRound(1)}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
-            {isHost && playerIds.length < 2 && (
-              <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 2 jogadores na sala.</small>
-            )}
+          <RoomLobby
+            game="proibidas"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => startRound(1)}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${roundCount} rodadas`, mode === "timed" ? `${seconds}s por carta` : "Tempo livre"]}
+            hint={isHost && playerIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
             <RoomDirectory
               game="proibidas"
               isHosting={isHost}
@@ -634,7 +621,7 @@ export function ProibidasGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}
@@ -661,7 +648,7 @@ export function ProibidasGame() {
     return (
       <Shell>
         <main className={roomPageClass}>
-          <GameHeader title="Palavras proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
           <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-6">
             <LedSign className="w-full max-w-[220px] text-center">
               {round}/{roundCount}
@@ -699,7 +686,7 @@ export function ProibidasGame() {
   return (
     <Shell>
       <main className={roomPageClass}>
-        <GameHeader title="Palavras proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
         <section className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-6 py-6">
           <div className="flex w-full items-end justify-between gap-4">
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">

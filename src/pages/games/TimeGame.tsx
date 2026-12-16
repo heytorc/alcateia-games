@@ -17,7 +17,7 @@ import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -27,7 +27,7 @@ import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import { DigitalTimer } from "@/components/games/DigitalTimer";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 
 type Score = { id: string; name: string; avatar: string; excessMs: number };
 type RoundStartPayload = {
@@ -62,25 +62,6 @@ const roomConfigSchema = z.object({
 
 function targetOptionCount(maxTargetSeconds: number, precision: TargetPrecision) {
   return precision === "seconds" ? maxTargetSeconds - 4 : (maxTargetSeconds - 5) * 100 + 1;
-}
-
-function RoomSettingsSummary({ roundCount, maxTargetSeconds, targetPrecision, hideTargetOnStart }: RoomConfig) {
-  const items = [
-    ["Rodadas", String(roundCount)],
-    ["Tempo máximo", `${maxTargetSeconds}s`],
-    ["Precisão", targetPrecision === "seconds" ? "Segundos" : "Centésimos"],
-    ["Ver tempo", hideTargetOnStart ? "Não" : "Sim"],
-  ];
-  return (
-    <dl aria-label="Configurações da sala" className="grid w-full max-w-[520px] grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-          <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
-          <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
 }
 
 export function TimeGame() {
@@ -711,31 +692,29 @@ export function TimeGame() {
   if (targetMilliseconds === null)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Tempo certo"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <RoomSettingsSummary
-              roundCount={roundCount}
-              maxTargetSeconds={maxTargetSeconds}
-              targetPrecision={targetPrecision}
-              hideTargetOnStart={hideTargetOnStart}
-            />
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" onClick={() => startRound(1)}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
+          <RoomLobby
+            game="time"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" onClick={() => startRound(1)}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[
+              `${roundCount} rodadas`,
+              `Máximo ${maxTargetSeconds}s`,
+              targetPrecision === "seconds" ? "Segundos" : "Centésimos",
+              hideTargetOnStart ? "Tempo escondido" : "Tempo visível",
+            ]}>
             <RoomDirectory
               game="time"
               isHosting={isHost}
@@ -746,7 +725,7 @@ export function TimeGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}

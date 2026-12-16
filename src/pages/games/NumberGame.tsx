@@ -18,8 +18,8 @@ import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { PartialPodium } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOnline } from "@/hooks/useOnline";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
@@ -573,43 +573,24 @@ export function NumberGame() {
   if (!vault)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Cofre"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Dígitos</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{digits}</dd>
-              </div>
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Acertos</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{modeLabels[mode]}</dd>
-              </div>
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Vidas</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{livesEnabled ? lives : "Ilimitadas"}</dd>
-              </div>
-              <div className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Riscar tentados</dt>
-                <dd className="mt-1 font-game-pixel text-sm text-white">{strikeTried ? "Sim" : "Não"}</dd>
-              </div>
-            </dl>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={playerIds.length < 1} onClick={start}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
+          <RoomLobby
+            game="number"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={playerIds.length < 1} onClick={start}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${digits} dígitos`, `Acertos: ${modeLabels[mode]}`, livesEnabled ? `${lives} vidas` : "Vidas ilimitadas", strikeTried ? "Risca tentados" : "Sem riscar tentados"]}>
             <RoomDirectory
               game="number"
               isHosting={isHost}
@@ -619,7 +600,7 @@ export function NumberGame() {
               pin={room}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}

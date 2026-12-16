@@ -1,3 +1,4 @@
+import { BottomDock } from "@/components/BottomDock";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "@/components/games/GameIcon";
 import { RotateCcw, Plus, LogIn, Play } from "lucide-react";
@@ -16,7 +17,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { IconCounter } from "@/components/IconCounter";
 import { NeonSlider } from "@/components/NeonSlider";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -419,7 +420,7 @@ export function CampoMinadoGame() {
     );
   return (
     <Shell>
-      <main className={!joined ? "w-full px-5 md:px-10" : roomPageClass}>
+      <main className={!joined ? "w-full px-5 md:px-10" : gamePhase === "LOBBY" ? gameMainClass : roomPageClass}>
         <GameHeader
           title="Campo Minado"
           actions={
@@ -466,7 +467,7 @@ export function CampoMinadoGame() {
             <JoinRoomDialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen} pin={room} onPinChange={setRoom} onConfirm={join} />
           </>
         ) : gamePhase === "LOBBY" ? (
-          <div className="flex w-full flex-col items-center gap-5 py-8 text-center">
+          <div className="flex w-full flex-1 flex-col items-center gap-5 py-4 text-center">
               <h2 className={roomHeadingClass}>Lobby de Bombas</h2>
               <p className={roomDescriptionClass}>Distribua suas {bombsPerPlayer} bombas no campo e clique em Pronto.</p>
 
@@ -498,7 +499,8 @@ export function CampoMinadoGame() {
                 />
               </div>
 
-              <GameActions className="mt-6">
+              <BottomDock>
+                <GameActions>
                 {isHost && (
                   <GameButton variant="game" onClick={start} disabled={!players.every(p => p.ready)}>
                     <Play /> Começar jogo
@@ -508,6 +510,7 @@ export function CampoMinadoGame() {
                   {players.find(p => p.id === playerId.current)?.ready ? "Pronto!" : "Marcar como pronto"}
                 </GameButton>
               </GameActions>
+              </BottomDock>
               <RoomDirectory
                 game="campo-minado"
                 isHosting={isHost}

@@ -1880,14 +1880,17 @@ select,
 .switch.is-on { box-shadow: 0 0 10px #2ecc71; }
 .modal-backdrop { background: rgba(5, 3, 14, .82); }
 
+/* faixas de borda a borda (barra do topo e rodapé) dentro de um `main` centralizado */
+.full-bleed { width: 100vw; margin-inline: calc(50% - 50vw); }
+
 /* WolfFieldLobby: cena em pixel art (lobby-scenes.ts) desenhada num canvas atrás dos lobos */
 .wolf-field {
   --wolf: 96px;
-  position: relative; width: 100%; height: 240px; overflow: hidden;
+  position: relative; width: 100%; height: 300px; overflow: hidden;
   background: #080514;
   isolation: isolate;
 }
-@media (min-width: 640px) { .wolf-field { --wolf: 128px; height: 300px; } }
+@media (min-width: 640px) { .wolf-field { --wolf: 128px; } }
 .wolf-field > * { position: absolute; }
 .wolf-field__scene { left: 0; top: 0; image-rendering: pixelated; }
 .wolf-actor { position: absolute; width: var(--wolf); height: var(--wolf); }

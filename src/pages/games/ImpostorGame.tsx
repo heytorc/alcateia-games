@@ -24,7 +24,7 @@ import { createRoomPin, tabClientId } from "@/lib/utils";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -33,7 +33,7 @@ import type { PlayerListItem } from "@/components/games/PlayerList";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWords } from "@/hooks/useWords";
 import { pickHint } from "@/lib/impostor-rules";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 
 /** `votedId` nulo remove o voto de `voterId`. */
 function applyVote(votes: Record<string, string>, voterId: string, votedId: string | null) {
@@ -241,7 +241,7 @@ export function ImpostorGame() {
   return (
     <Shell>
       <main
-        className={`${!joined ? "w-full px-5 md:px-10" : roomPageClass} ${gamePhase === "PLAYING" && isImpostor ? "bg-[radial-gradient(circle_at_50%_40%,rgba(214,48,49,0.25),transparent_35rem)]" : ""}`}>
+        className={`${!joined ? "w-full px-5 md:px-10" : gamePhase === "LOBBY" ? gameMainClass : roomPageClass} ${gamePhase === "PLAYING" && isImpostor ? "bg-[radial-gradient(circle_at_50%_40%,rgba(214,48,49,0.25),transparent_35rem)]" : ""}`}>
         <GameHeader
           title="Impostor"
           actions={
@@ -298,19 +298,17 @@ export function ImpostorGame() {
             <JoinRoomDialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen} pin={room} onPinChange={setRoom} onConfirm={join} />
           </>
         ) : gamePhase === "LOBBY" ? (
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-              <h2 className={roomHeadingClass}>Lobby da alcateia</h2>
-              <WolfFieldLobby players={roster} room={room} />
-              {isHost ? (
-                <GameActions>
-                  <GameButton variant="game" onClick={start}>
-                    <Play /> Começar rodada
-                  </GameButton>
-                </GameActions>
-              ) : (
-                <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar a rodada.</p>
-              )}
-              <RoomDirectory
+          <RoomLobby
+            game="impostor"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" onClick={start}>
+                <Play /> Começar rodada
+              </GameButton>
+            }>
+            <RoomDirectory
                 game="impostor"
                 isHosting={isHost}
                 showList={false}
@@ -319,7 +317,7 @@ export function ImpostorGame() {
                 pin={room}
                 onJoin={() => undefined}
               />
-            </div>
+          </RoomLobby>
         ) : gamePhase === "PLAYING" ? (
           <Card
             className={`${setupCardClass.replace("max-w-[600px]", "max-w-[760px]")} ${isImpostor ? "overflow-hidden border-2 border-[#ff4552] bg-[#1a0b1c] bg-[repeating-linear-gradient(135deg,rgba(255,69,82,0.10)_0_14px,transparent_14px_28px)] shadow-[0_0_20px_rgba(255,69,82,0.5)]" : ""}`}>

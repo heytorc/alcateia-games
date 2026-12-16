@@ -16,7 +16,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const location = useLocation();
   // Cor do jogo da rota atual: os <Card> herdam via --game-c.
-  const gameColor = games.find((game) => location.pathname === `/${game.id}`)?.color;
+  const current = games.find((game) => location.pathname === `/${game.id}`);
+  const gameColor = current?.color;
+  // Nas telas de jogo a barra do `GameHeader` é o único topo: sem navbar, rodapé ou "voltar ao topo".
+  const inGame = Boolean(current);
 
   const scrollToGames = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (location.pathname !== "/") return;
@@ -29,6 +32,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div
         className="neon-grid scanlines min-h-screen overflow-x-clip bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
         style={gameColor ? ({ "--game-c": gameColor } as React.CSSProperties) : undefined}>
+        {!inGame && (
         <header className="sticky top-0 z-40 border-b border-transparent bg-background/85 backdrop-blur-md">
           <div className="mx-auto flex w-[min(1180px,calc(100%-40px))] items-center justify-between gap-2 pt-[calc(26px+env(safe-area-inset-top))] pb-[26px] max-[480px]:pt-[calc(18px+env(safe-area-inset-top))] max-[480px]:pb-[18px]">
           <Logo />
@@ -53,9 +57,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
           </div>
         </header>
+        )}
         {children}
-        <Footer />
-        <ScrollToTop />
+        {!inGame && (
+          <>
+            <Footer />
+            <ScrollToTop />
+          </>
+        )}
         <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       </div>
     </TooltipProvider>

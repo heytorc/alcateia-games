@@ -23,7 +23,7 @@ import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { ErrorPage } from "@/components/ErrorPage";
@@ -31,7 +31,7 @@ import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
 import { LedSign } from "@/components/games/LedSign";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { CardTable, MistakeReplay, PlayingCard, type Seat } from "@/components/games/OrdemTable";
 
 type Person = { name: string; avatar: string };
@@ -296,7 +296,7 @@ export function OrdemGame() {
       <Shell>
         <main className="w-full px-5 md:px-10">
           <GameHeader
-            title="Ordem silenciosa"
+            title="Ordem"
             actions={
               !isDesktop && (
                 <RoomDirectory
@@ -361,27 +361,20 @@ export function OrdemGame() {
   if (!game)
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Ordem silenciosa" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <p className={roomDescriptionClass}>
-              {STARTING_LIVES} vidas · nível 1 começa com uma carta para cada um · último nível:{" "}
-              {playerIds.length <= 2 ? 12 : playerIds.length === 3 ? 10 : 8}
-            </p>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => publish(startGame(playerIds))}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
-            {isHost && playerIds.length < 2 && (
-              <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 2 jogadores na sala.</small>
-            )}
+        <main className={gameMainClass}>
+          <GameHeader title="Ordem" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <RoomLobby
+            game="ordem"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => publish(startGame(playerIds))}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${STARTING_LIVES} vidas`, "Nível 1: uma carta", `Último nível: ${playerIds.length <= 2 ? 12 : playerIds.length === 3 ? 10 : 8}`]}
+            hint={isHost && playerIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
             <RoomDirectory
               game="ordem"
               isHosting={isHost}
@@ -391,7 +384,7 @@ export function OrdemGame() {
               pin={room}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
         </main>
       </Shell>
     );
@@ -409,7 +402,7 @@ export function OrdemGame() {
   return (
     <Shell>
       <main className={roomPageClass}>
-        <GameHeader title="Ordem silenciosa" room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <GameHeader title="Ordem" room={{ pin: room, players: roster }} leave={leaveConfig} />
         <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[640px] flex-col items-center gap-6">
           <div className="flex w-full items-end justify-between gap-4">
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
