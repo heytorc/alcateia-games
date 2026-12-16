@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { BottomDock, DockNote } from "@/components/BottomDock";
+import { Side } from "@/components/SidePanel";
 import { GameButton } from "@/components/games/GameButton";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
@@ -39,8 +40,9 @@ export function RoomLobby({ game, pin, players, isHost, action, tags, hint, extr
   };
 
   return (
-    <div className="-mt-4 flex w-full flex-1 flex-col items-center gap-3.5 text-center">
+    <div className="-mt-4 lg:mt-0 flex w-full flex-1 flex-col items-center gap-3.5 text-center">
       <WolfFieldLobby players={players} room={pin} />
+      <Side slot="invite">
       <div className="flex w-full max-w-[420px] items-center gap-3.5 rounded-xl border-2 border-border bg-card p-3.5 text-left">
         <div className="shrink-0 rounded-lg bg-white p-1.5">
           <QRCodeSVG value={joinUrl} size={92} role="img" aria-label="QR code para entrar na sala" />
@@ -62,6 +64,7 @@ export function RoomLobby({ game, pin, players, isHost, action, tags, hint, extr
           ))}
         </ul>
       )}
+      </Side>
       {children}
       <div aria-hidden="true" className="h-1" />
       <BottomDock>

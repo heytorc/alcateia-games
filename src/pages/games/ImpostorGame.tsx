@@ -1,3 +1,4 @@
+import { DigitKeys } from "@/hooks/useShortcut";
 import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "@/components/games/GameIcon";
@@ -344,10 +345,18 @@ export function ImpostorGame() {
             <section className={bodyClass}>
               <h2 className="font-game-pixel text-xl text-accent [text-shadow:0_0_10px_var(--accent)]">Quem é o impostor?</h2>
               <p className="text-[13px] text-[#c2b9d1]">Toque em um jogador. Toque de novo para retirar o voto.</p>
+              <DigitKeys
+                onPick={(index) => {
+                  const target = players.filter((player) => player.id !== playerId.current)[index];
+                  if (!target) return;
+                  const current = votes[playerId.current];
+                  if (current === undefined || current === target.id) void castVote(current === target.id ? null : target.id);
+                }}
+              />
               <div className="grid w-full grid-cols-2 gap-2.5">
                 {players
                   .filter((player) => player.id !== playerId.current)
-                  .map((player) => {
+                  .map((player, index) => {
                     const mine = votes[playerId.current] === player.id;
                     return (
                       <GameButton
@@ -359,6 +368,7 @@ export function ImpostorGame() {
                         className="min-h-16 min-w-0 px-2">
                         <span aria-hidden="true">{player.avatar}</span>
                         <span className="truncate">{player.name}</span>
+                        <kbd className="hidden text-[10px] opacity-70 lg:inline">{index + 1}</kbd>
                         {votesFor(player.id) > 0 && (
                           <b className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[11px] leading-none text-accent-foreground">
                             {votesFor(player.id)}

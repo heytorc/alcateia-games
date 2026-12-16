@@ -31,7 +31,7 @@ export function GameLayout({
       <main className={gameMainClass}>
         <GameHeader title={title} subtitle={subtitle} onSettings={onSettings} onReset={() => setResetOpen(true)} />
         <div className="mb-4 flex w-full flex-1 flex-col gap-3.5">{children}</div>
-        <BottomDock>{action}</BottomDock>
+        <BottomDock space>{action}</BottomDock>
         {settings}
         <ConfirmDialog
           open={resetOpen}

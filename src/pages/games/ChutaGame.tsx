@@ -168,6 +168,8 @@ export function ChutaGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    // na revelação, o placar anterior: o novo só aparece depois dos dígitos
+    status: game ? `${(game.phase === "reveal" ? game.startTotals : totals)[id] ?? 0} pts` : undefined,
   }));
   const people = useMemo(() => ({ ...known, ...players }), [known, players]);
   const presentIds = Object.keys(players);

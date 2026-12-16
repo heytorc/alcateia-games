@@ -89,6 +89,7 @@ export function BatataGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: Object.keys(scores).length ? String(scores[id] ?? 0) : undefined,
   }));
   const channelRef = useRef<RealtimeChannel | null>(null);
   const syncRef = useRef<RoomSync | null>(null);

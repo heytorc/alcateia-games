@@ -13,12 +13,14 @@ export function ProfilePage() {
 
   return (
     <BrandPage title="Seu perfil">
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
       {/* os campos vêm do diálogo de perfil, com a margem de lá */}
       <div className="[&>div:first-child]:mt-0">
         <ProfileFields />
         <TransitionPicker />
       </div>
-      <label className={`${rowClass} mt-4`}>
+      <div className="flex flex-col gap-3.5">
+      <label className={`${rowClass} mt-4 lg:mt-0`}>
         <span>Sons</span>
         <Switch checked={soundEnabled} onChange={setSoundEnabled} />
       </label>
@@ -26,6 +28,8 @@ export function ProfilePage() {
         <span>Código no GitHub</span>
         <Github size={18} aria-hidden="true" className="text-secondary" />
       </a>
+      </div>
+      </div>
     </BrandPage>
   );
 }

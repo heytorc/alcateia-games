@@ -72,6 +72,7 @@ function GameButton({
   return (
     <Button
       {...props}
+      data-role={variant}
       variant="ghost"
       size="default"
       className={cn(

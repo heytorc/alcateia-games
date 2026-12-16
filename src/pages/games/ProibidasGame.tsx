@@ -1,3 +1,4 @@
+import { DigitKeys } from "@/hooks/useShortcut";
 import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
@@ -105,6 +106,7 @@ export function ProibidasGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: game ? `${game.hits[id] ?? 0} pts` : undefined,
   }));
   const people = useMemo(() => ({ ...known, ...players }), [known, players]);
   const playerIds = Object.keys(players);
@@ -686,10 +688,12 @@ export function ProibidasGame() {
                 </ul>
               </article>
               <h3 className="font-game-pixel text-[13px]">Quem acertou?</h3>
+              <DigitKeys onPick={(index) => guessers[index] && resolve(guessers[index])} />
               <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
-                {guessers.map((id) => (
+                {guessers.map((id, index) => (
                   <GameButton key={id} variant="info" size="sm" className="min-w-0 truncate" onClick={() => resolve(id)}>
                     {people[id]?.avatar} {people[id]?.name}
+                    <kbd className="hidden text-[10px] opacity-70 lg:inline">{index + 1}</kbd>
                     {game.hits[id] ? <Badge className="ml-1 bg-[#0d0b1f] text-white">{game.hits[id]}</Badge> : null}
                   </GameButton>
                 ))}

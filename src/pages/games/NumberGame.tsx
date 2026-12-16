@@ -275,21 +275,6 @@ export function NumberGame() {
     await syncRef.current?.send("guess", payload);
   };
 
-  // Teclado físico.
-  const keysRef = useRef({ pressDigit, deleteDigit, submit });
-  keysRef.current = { pressDigit, deleteDigit, submit };
-  useEffect(() => {
-    if (!vault || over || myOut) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (/^\d$/.test(event.key)) keysRef.current.pressDigit(event.key);
-      else if (event.key === "Backspace") keysRef.current.deleteDigit();
-      else if (event.key === "Enter") void keysRef.current.submit();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [Boolean(vault), over, myOut]);
-
   // Letreiro: dígitos descobertos em verde e fixos; a digitação em âmbar; a tentativa errada em verde e vermelho piscando.
   const cells: CofreCell[] = useMemo(() => {
     if (!vault) return [];
@@ -463,7 +448,7 @@ export function NumberGame() {
               key={option}
               size="sm"
               type="button"
-              className="min-w-0 flex-1 rounded-none"
+              className="min-w-0 flex-1 rounded-none px-1 max-[420px]:text-[11px]! max-[420px]:tracking-normal!"
               variant={mode === option ? "game" : "special"}
               aria-pressed={mode === option}
               onClick={() => setMode(option)}>

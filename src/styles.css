@@ -2065,3 +2065,19 @@ select,
   0% { transform: scale(.014, 0); } 20% { transform: scale(.014, 1); } 25% { transform: scale(.024, 1); }
   30%, 34% { transform: scale(.014, 1); } 70%, 100% { transform: scale(1, 1); }
 }
+
+/* Computador (2.0): painel fixo à direita nas telas de jogo (`SidePanel.tsx`) e folhas no centro. */
+.side-panel { position: fixed; top: 73px; right: 0; bottom: 0; z-index: 30; display: flex; width: 360px; flex-direction: column; border-left: 1px solid var(--border); background: var(--card); }
+@media (min-width: 1024px) {
+  [data-with-panel] { padding-right: 360px; }
+  [data-with-panel] .game-header { position: fixed; inset: 0 0 auto 0; width: auto; height: auto; margin: 0; padding: env(safe-area-inset-top) 0 0; }
+  [data-with-panel] main { justify-content: safe center; padding-top: 89px; padding-bottom: 16px; }
+  [data-with-panel] main:has(.wolf-field) { width: 100%; padding: 73px 0 0; }
+  [data-with-panel] .wolf-field { height: calc(100dvh - 73px); }
+  /* com a lista de quem já jogou no painel, a lista simples de jogadores sai */
+  .side-info:has([data-done]) [data-players] { display: none; }
+  .side-actions [data-role="game"]::after, .side-actions [data-role="warning"]::after { content: "Enter"; border: 1px solid currentColor; border-radius: 5px; padding: 2px 6px; font-size: 10px; opacity: .75; }
+  .side-actions [data-space] [data-role="game"]::after { content: "Espaço"; }
+  .side-actions [role="group"] [data-role]::after { content: none; }
+  .side-actions [data-hint]::after { content: attr(data-hint) !important; }
+}

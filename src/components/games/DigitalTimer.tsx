@@ -1,3 +1,4 @@
+import { useShortcut } from "@/hooks/useShortcut";
 import type { CSSProperties } from "react";
 import { LedColon, LedDigit } from "@/components/games/LedDigits";
 
@@ -22,6 +23,12 @@ export function DigitalTimer({ elapsedMs, running, finished, exact = false, hide
   // Oculto: os dígitos reais nem chegam ao DOM.
   const text = hideReadout ? "--:--:--" : realText;
   const celebrating = finished && exact;
+  // No computador, Espaço inicia e para sem precisar focar o painel.
+  useShortcut((event) => {
+    if (event.key !== " ") return;
+    onPress?.();
+    return true;
+  }, !finished);
   const hint = finished ? (exact ? "TEMPO EXATO!" : "PARADO") : running ? "TOQUE PARA PARAR" : "TOQUE PARA INICIAR";
 
   return (

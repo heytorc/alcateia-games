@@ -99,6 +99,7 @@ export function TimeGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: scores.some((score) => score.id === id) ? formatStopwatch(scores.find((score) => score.id === id)!.excessMs) : undefined,
   }));
   const channelRef = useRef<RealtimeChannel | null>(null);
   const startedAt = useRef(0);

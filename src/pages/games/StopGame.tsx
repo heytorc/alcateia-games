@@ -269,6 +269,7 @@ export function StopGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: Object.keys(totals).length ? `${totals[id] ?? 0} pts` : undefined,
   }));
   const people = useMemo(() => ({ ...known, ...players }), [known, players]);
   const presentIds = Object.keys(players);
@@ -999,6 +1000,10 @@ export function StopGame() {
                           onKeyDown={(event) => {
                             if (event.key !== "Enter") return;
                             event.preventDefault();
+                            if (event.ctrlKey || event.metaKey) {
+                              if (!locked && allFilled) sendStop(playerId.current);
+                              return;
+                            }
                             document.getElementById(`stop-answer-${index + 1}`)?.focus();
                           }}
                           onChange={(event) =>
@@ -1012,7 +1017,7 @@ export function StopGame() {
                 </ul>
               </section>
               <BottomDock>
-                <GameButton variant="game" disabled={locked || !allFilled} onClick={() => sendStop(playerId.current)}>
+                <GameButton variant="game" disabled={locked || !allFilled} data-hint="Ctrl+Enter" onClick={() => sendStop(playerId.current)}>
                   <Hand /> STOP!
                 </GameButton>
                 {!allFilled && <small className="text-xs text-muted-foreground">Preencha todas as categorias para liberar o STOP!</small>}

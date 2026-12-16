@@ -12,6 +12,7 @@ import { supabase } from "@/lib/realtime";
 import { classifyTap, drawWaitMs, MAX_REACTION_MS, type TapResult } from "@/lib/reflexo-rules";
 import { createRoomPin, formatStopwatch, tabClientId } from "@/lib/utils";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
+import { useShortcut } from "@/hooks/useShortcut";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useGameStore } from "@/lib/store";
@@ -72,6 +73,11 @@ function ReflexoStage({ phase, round, message, color, onSteakVisible, onTap }: S
     event.preventDefault();
     if (!event.repeat) onTap();
   };
+  useShortcut((event) => {
+    if (event.key !== " ") return;
+    onTap();
+    return true;
+  });
   return (
     <button
       type="button"
@@ -128,6 +134,7 @@ export function ReflexoGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: scores.some((score) => score.id === id) ? formatStopwatch(scores.find((score) => score.id === id)!.excessMs) : undefined,
   }));
   const channelRef = useRef<RealtimeChannel | null>(null);
   const activeRoundRef = useRef(0);

@@ -1,3 +1,4 @@
+import { DigitKeys } from "@/hooks/useShortcut";
 import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
@@ -117,6 +118,7 @@ export function ProvavelGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: Object.keys(totals).length ? `${totals[id] ?? 0} pts` : undefined,
   }));
   const people = useMemo(() => ({ ...known, ...players }), [known, players]);
   const playerIds = Object.keys(players);
@@ -561,8 +563,9 @@ export function ProvavelGame() {
               <h3 className="text-[13px] text-[var(--neon-cyan)]">
                 {myVote ? "Voto registrado. Dá para trocar até a revelação." : "Toque em quem você escolhe"}
               </h3>
+              <DigitKeys onPick={(index) => Object.keys(players)[index] && vote(Object.keys(players)[index])} />
               <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
-                {Object.entries(players).map(([id, player]) => (
+                {Object.entries(players).map(([id, player], index) => (
                   <GameButton
                     key={id}
                     size="sm"
@@ -571,6 +574,7 @@ export function ProvavelGame() {
                     className="min-w-0 truncate"
                     onClick={() => vote(id)}>
                     {player.avatar} {player.name}
+                    <kbd className="hidden text-[10px] opacity-70 lg:inline">{index + 1}</kbd>
                   </GameButton>
                 ))}
               </div>

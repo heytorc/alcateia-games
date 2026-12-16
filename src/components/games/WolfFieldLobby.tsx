@@ -219,7 +219,7 @@ function LobbyScene({ room, still }: { room: string; still: boolean }) {
 export function WolfFieldLobby({ players, room }: { players: PlayerListItem[]; room: string }) {
   const still = useReducedMotion() ?? false;
   return (
-    <div role="group" aria-label="Campo da alcateia" className="w-screen max-w-none">
+    <div role="group" aria-label="Campo da alcateia" className="w-screen max-w-none lg:w-full">
       <div className="wolf-field" aria-hidden="true">
         <LobbyScene room={room} still={still} />
         <AnimatePresence>

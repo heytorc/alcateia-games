@@ -24,6 +24,7 @@ import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
+import { useShortcut } from "@/hooks/useShortcut";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -252,6 +253,12 @@ export function OrdemGame() {
     else await channelRef.current?.send({ type: "broadcast", event: "play-request", payload: { playerId: playerId.current } });
   };
 
+  useShortcut((event) => {
+    if (event.key !== " ") return;
+    void playCard();
+    return true;
+  });
+
   const resetRoomState = () => {
     setJoined(false);
     setLastRoom(null, null);
@@ -431,7 +438,7 @@ export function OrdemGame() {
           {game.status === "playing" ? (
             myHand.length > 0 ? (
               <>
-                <span className="text-xs text-muted-foreground">Sua mão · toque na carta mais baixa para jogar</span>
+                <span className="text-xs text-muted-foreground">Sua mão · toque na carta mais baixa para jogar<span className="hidden lg:inline"> (Espaço)</span></span>
                 <div className="flex flex-wrap justify-center gap-2">
                   {myHand.map((card, index) =>
                     index === 0 ? (

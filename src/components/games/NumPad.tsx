@@ -1,5 +1,6 @@
 import { Delete, Send } from "lucide-react";
 import { GameButton } from "@/components/games/GameButton";
+import { useShortcut } from "@/hooks/useShortcut";
 
 type NumPadProps = {
   /** Recebe um dígito ("0" a "9"). */
@@ -18,6 +19,16 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /** Teclado numérico grande para o polegar: 0–9, apagar e enviar. `touch-manipulation` evita o zoom por toque duplo. */
 export function NumPad({ onDigit, onBackspace, onSubmit, disabled = false, canSubmit, struck }: NumPadProps) {
+  // Teclado físico: dígitos, apagar e Enter.
+  useShortcut((event) => {
+    if (event.ctrlKey) return;
+    if (/^\d$/.test(event.key)) onDigit(event.key);
+    else if (event.key === "Backspace") onBackspace();
+    else if (event.key === "Enter" && canSubmit) onSubmit();
+    else return;
+    return true;
+  }, !disabled);
+
   const digitKey = (digit: string) => (
     <GameButton
       key={digit}

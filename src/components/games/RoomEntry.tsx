@@ -1,5 +1,6 @@
 import { LogIn, Plus } from "lucide-react";
 import { BottomDock } from "@/components/BottomDock";
+import { Side } from "@/components/SidePanel";
 import { GameButton } from "@/components/games/GameButton";
 import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
@@ -25,10 +26,10 @@ export function RoomEntry({ game, heading, description, tags, onCreate, onJoin, 
 
   return (
     <div className="flex w-full flex-1 flex-col">
-      <section className="mx-auto grid w-full max-w-[420px] items-start gap-5 pb-4 md:max-w-none md:grid-cols-2 md:gap-12 md:py-6">
+      <section className="mx-auto grid w-full max-w-[420px] items-start gap-5 pb-4 md:max-w-none md:grid-cols-2 md:gap-12 md:py-6 lg:max-w-[720px] lg:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-3.5">
           <div
-            className="grid h-[150px] place-items-center rounded-2xl border-2"
+            className="grid h-[150px] lg:h-[260px] place-items-center rounded-2xl border-2"
             style={{ borderColor: color, background: `radial-gradient(color-mix(in srgb, ${color} 25%, var(--background)), var(--background))` }}>
             <GameIcon id={game} size={96} />
           </div>
@@ -43,7 +44,9 @@ export function RoomEntry({ game, heading, description, tags, onCreate, onJoin, 
           </ul>
           {!name.trim() && <p className="text-sm text-[#ffd0d0]">Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.</p>}
         </div>
-        <RoomDirectory game={game} isHosting={false} hostName="" hostAvatar="" pin="" disabled={!name.trim()} onJoin={onJoinListed} />
+        <Side slot="info">
+          <RoomDirectory game={game} isHosting={false} hostName="" hostAvatar="" pin="" disabled={!name.trim()} onJoin={onJoinListed} />
+        </Side>
       </section>
       <BottomDock>
         <GameButton variant="game" onClick={onCreate}>

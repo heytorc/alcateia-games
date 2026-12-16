@@ -93,7 +93,7 @@ export function CampoMinadoGame() {
     name: p.name,
     avatar: p.avatar,
     tag: p.id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
-    status: gamePhase === "LOBBY" ? (p.ready ? <>PRONTO <GameIcon id="ok" size={14} className="inline-block align-middle" /></> : "AGUARDA…") : p.id === activeId ? "VEZ" : undefined,
+    status: gamePhase === "LOBBY" ? (p.ready ? <>PRONTO <GameIcon id="ok" size={14} className="inline-block align-middle" /></> : "AGUARDA…") : match && p.id in match.lives ? `${p.id === activeId ? "VEZ · " : ""}${formatLives(match.lives[p.id])}` : p.id === activeId ? "VEZ" : undefined,
     active: p.id === activeId,
   }));
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);

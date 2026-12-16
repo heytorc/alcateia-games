@@ -58,6 +58,8 @@ export function JoinPage() {
 
   return (
     <BrandPage title="Entrar na sala">
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="flex flex-col gap-3.5">
       <p className="text-sm text-muted-foreground">Digite o PIN de 4 números que o anfitrião mostrou.</p>
       <form onSubmit={join} className="flex flex-col items-center gap-3.5">
         <InputOTP
@@ -80,13 +82,15 @@ export function JoinPage() {
       <p role="status" className="text-sm text-[#ffd0d0] empty:hidden">
         {notFound ? "Nenhuma sala aberta com esse PIN. Se a partida já começou, peça o link ao anfitrião." : ""}
       </p>
-      <h2 className="mt-2 font-game-pixel text-[13px] font-bold text-white">Salas abertas</h2>
+      </div>
+      <div className="flex flex-col gap-3.5">
+      <h2 className="mt-2 lg:mt-0 font-game-pixel text-[13px] font-bold text-white">Salas abertas</h2>
       {rooms.length === 0 ? (
         <p className="rounded-md border border-dashed border-white/15 px-3 py-4 text-center text-xs text-[#aaa3c0]">
           {supabase ? "Nenhuma sala aberta agora." : "Multiplayer indisponível neste ambiente."}
         </p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="grid gap-2 lg:grid-cols-2">
           {rooms.map(({ game, room }) => (
             <li key={`${game.id}-${room.pin}`}>
               <RoomRow room={room} label={game.short ?? game.title} disabled={!name} onJoin={() => navigate(`/${game.id}?pin=${room.pin}`)} />
@@ -94,6 +98,8 @@ export function JoinPage() {
           ))}
         </ul>
       )}
+      </div>
+      </div>
     </BrandPage>
   );
 }
