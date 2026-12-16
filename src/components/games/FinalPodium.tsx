@@ -11,16 +11,20 @@ export function FinalPodium({
   subtitle,
   title,
   format = formatPoints,
+  lowerIsBetter = false,
 }: {
   entries: FinalEntry[];
   subtitle?: string;
   /** Troca a frase do campeão (quando o vencedor não é só quem tem mais pontos). */
   title?: string;
   format?: (points: number) => string;
+  /** A pontuação é um erro: vence quem tem menos. */
+  lowerIsBetter?: boolean;
 }) {
+  const direction = lowerIsBetter ? -1 : 1;
   const ranked = [...entries]
-    .sort((a, b) => b.points - a.points)
-    .map((entry, _, all) => ({ ...entry, rank: all.filter((other) => other.points > entry.points).length + 1 }));
+    .sort((a, b) => (b.points - a.points) * direction)
+    .map((entry, _, all) => ({ ...entry, rank: all.filter((other) => (other.points - entry.points) * direction > 0).length + 1 }));
   const champions = ranked.filter((entry) => entry.rank === 1);
   const podium = ranked.slice(0, 3);
   // Pódio clássico, menos com empate: aí a ordem é a da classificação.

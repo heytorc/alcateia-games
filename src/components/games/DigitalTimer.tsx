@@ -10,12 +10,13 @@ type DigitalTimerProps = {
   /** Esconde os dígitos (--:--:--) enquanto roda. */
   hideReadout?: boolean;
   onPress: () => void;
+  className?: string;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Painel de LED de sete segmentos (mm:ss:cc), que também é o botão de iniciar e parar. */
-export function DigitalTimer({ elapsedMs, running, finished, exact = false, hideReadout = false, onPress }: DigitalTimerProps) {
+export function DigitalTimer({ elapsedMs, running, finished, exact = false, hideReadout = false, onPress, className = "" }: DigitalTimerProps) {
   const total = Math.max(0, Math.floor(elapsedMs));
   const realText = `${pad(Math.floor(total / 60_000))}:${pad(Math.floor((total % 60_000) / 1_000))}:${pad(Math.floor((total % 1_000) / 10))}`;
   // Oculto: os dígitos reais nem chegam ao DOM.
@@ -29,7 +30,7 @@ export function DigitalTimer({ elapsedMs, running, finished, exact = false, hide
       onClick={onPress}
       disabled={finished}
       aria-label={finished ? "Cronômetro parado" : running ? "Parar o cronômetro" : "Iniciar o cronômetro"}
-      className={`group relative w-full max-w-[560px] cursor-pointer rounded-xl border-2 bg-[linear-gradient(180deg,#1b1b1b,#0b0b0b)] p-3 transition-[border-color,box-shadow] duration-200 outline-none motion-reduce:transition-none ${
+      className={`${className} group relative w-full max-w-[560px] cursor-pointer rounded-xl border-2 bg-[linear-gradient(180deg,#1b1b1b,#0b0b0b)] p-3 transition-[border-color,box-shadow] duration-200 outline-none motion-reduce:transition-none ${
         celebrating
           ? "border-[#ffe14a] shadow-[0_0_18px_#ffe14a,inset_0_0_14px_rgba(255,225,74,.35)]"
           : running
