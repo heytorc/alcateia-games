@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { DoorOpen, Users, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { gameButtonVariants } from '@/components/games/GameButton'
+import { DoorOpen, Users } from 'lucide-react'
 import { supabase } from '@/lib/realtime'
 import { createClientId } from '@/lib/utils'
 import type { RoomGame } from '@/lib/store'
 
-type RoomListing = {
+export type RoomListing = {
   pin: string
   hostName: string
   hostAvatar: string
@@ -16,6 +13,29 @@ type RoomListing = {
 }
 
 type DirectoryPresence = RoomListing
+
+export function RoomRow({ room, label, disabled = false, onJoin }: { room: RoomListing; label?: string; disabled?: boolean; onJoin: () => void }) {
+  return (
+    <button
+      className="group flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md border border-white/10 bg-[#150d33] p-2.5 text-left transition-colors hover:border-brand-accent hover:bg-[#312852] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      type="button"
+      disabled={disabled}
+      aria-label={`Entrar na sala de ${room.hostName}, código ${room.pin}${label ? `, ${label}` : ''}`}
+      onClick={onJoin}
+    >
+      <span className="text-2xl leading-none" aria-hidden="true">{room.hostAvatar}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-[#f6f4ff]">{room.hostName}</span>
+        <span className="block truncate text-[11px] text-[#aaa3c0]">
+          {label ? `${label} · ` : ''}Sala {room.pin}{room.rounds ? ` · ${room.rounds} rodadas` : ''}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 rounded border border-[#14e4f5]/60 bg-[#14e4f5]/10 px-2.5 py-1.5 font-game-pixel text-[10px] tracking-wider text-[#14e4f5] uppercase group-hover:bg-[#14e4f5]/20">
+        Entrar <DoorOpen size={14} aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
 
 type RoomDirectoryProps = {
   game: RoomGame
@@ -28,12 +48,10 @@ type RoomDirectoryProps = {
   showList?: boolean
   /** Bloqueia a entrada pelos cards (ex.: perfil sem nome). */
   disabled?: boolean
-  /** 'drawer': botão com contador (para o GameHeader) que abre a lista num drawer. */
-  variant?: 'inline' | 'drawer'
   onJoin: (pin: string) => void
 }
 
-export function RoomDirectory({ game, isHosting, hostName, hostAvatar, pin, rounds, showList = true, disabled = false, variant = 'inline', onJoin }: RoomDirectoryProps) {
+export function RoomDirectory({ game, isHosting, hostName, hostAvatar, pin, rounds, showList = true, disabled = false, onJoin }: RoomDirectoryProps) {
   const [rooms, setRooms] = useState<RoomListing[]>([])
   const [ready, setReady] = useState(false)
   const directoryId = useRef(createClientId())
@@ -76,65 +94,13 @@ export function RoomDirectory({ game, isHosting, hostName, hostAvatar, pin, roun
         <ul className="grid max-h-[13.5rem] gap-2 overflow-y-auto overscroll-contain pr-1">
           {rooms.map((listedRoom) => (
             <li key={listedRoom.pin}>
-              <button
-                className="group flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md border border-white/10 bg-[#150d33] p-2.5 text-left transition-colors hover:border-brand-accent hover:bg-[#312852] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                type="button"
-                disabled={disabled}
-                aria-label={`Entrar na sala de ${listedRoom.hostName}, código ${listedRoom.pin}`}
-                onClick={() => onJoin(listedRoom.pin)}
-              >
-                <span className="text-2xl leading-none" aria-hidden="true">{listedRoom.hostAvatar}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-[#f6f4ff]">{listedRoom.hostName}</span>
-                  <span className="block truncate text-[11px] text-[#aaa3c0]">
-                    Sala {listedRoom.pin}{listedRoom.rounds ? ` · ${listedRoom.rounds} rodadas` : ''}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1 rounded border border-[#14e4f5]/60 bg-[#14e4f5]/10 px-2.5 py-1.5 font-game-pixel text-[10px] tracking-wider text-[#14e4f5] uppercase group-hover:bg-[#14e4f5]/20">
-                  Entrar <DoorOpen size={14} aria-hidden="true" />
-                </span>
-              </button>
+              <RoomRow room={listedRoom} disabled={disabled} onJoin={() => onJoin(listedRoom.pin)} />
             </li>
           ))}
         </ul>
       )}
     </>
   )
-
-  if (variant === 'drawer') {
-    return (
-      <Sheet>
-        <SheetTrigger asChild>
-          <Button
-            variant="ghost"
-            aria-label={`Salas ativas: ${rooms.length}`}
-            className={`${gameButtonVariants({ variant: 'special', size: 'icon' })} relative overflow-visible`}>
-            <Users />
-            <span className="absolute -top-2 -right-2 grid min-w-5 place-items-center rounded-md border-2 border-black bg-accent px-1 font-game-pixel text-[10px] leading-4 text-accent-foreground">
-              {rooms.length}
-            </span>
-          </Button>
-        </SheetTrigger>
-        <SheetContent
-          side="right"
-          showCloseButton={false}
-          className="w-[min(420px,100%)] gap-0 overflow-auto rounded-l-md border-2 border-[#4a34a8] bg-[#150d33] p-6 text-white shadow-[0_20px_70px_rgba(0,0,0,.4)]">
-          <SheetHeader className="mb-5 p-0">
-            <div className="flex items-center justify-between gap-3">
-              <SheetTitle className="font-game-pixel text-[16px] font-bold text-white">Salas ativas</SheetTitle>
-              <SheetClose asChild>
-                <Button variant="ghost" size="icon" aria-label="Fechar" className={gameButtonVariants({ variant: 'special', size: 'icon' })}>
-                  <X />
-                </Button>
-              </SheetClose>
-            </div>
-            <SheetDescription className="sr-only">Salas abertas para entrar.</SheetDescription>
-          </SheetHeader>
-          <div className="text-left">{list}</div>
-        </SheetContent>
-      </Sheet>
-    )
-  }
 
   return (
     <section className="w-full text-left" aria-label="Salas ativas">

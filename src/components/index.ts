@@ -10,7 +10,6 @@ export * from "./NumberStepper";
 export * from "./ConfirmDialog";
 export * from "./Countdown";
 export * from "./ResetButton";
-export * from "./Footer";
 export { celebrate } from "@/lib/animations";
 export * from "./games/GameActions";
 export * from "./games/GameDialogFooter";
