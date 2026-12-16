@@ -5,9 +5,7 @@ import { Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
 import { Label } from "@/components/ui/label";
 import { playStopwatchStopSound, playSuccessHorn, playTimerEndSound } from "@/lib/audio";
 import { supabase } from "@/lib/realtime";
@@ -18,15 +16,19 @@ import { useRoomWake } from "@/hooks/useRoomWake";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
 import { RoomLobby } from "@/components/games/RoomLobby";
 
 /** `excessMs` = tempo de reação acumulado (mesmo formato do Tempo Certo, para reaproveitar o `PartialPodium`). */
@@ -54,10 +56,17 @@ const resultText = (result: TapResult) =>
       ? "Muito lento!"
       : "Largou antes do bife!";
 
-type StageProps = { phase: Phase; round: number; onSteakVisible: () => void; onTap: () => void };
+type StageProps = {
+  phase: Phase;
+  round: number;
+  message: string;
+  color: string;
+  onSteakVisible: () => void;
+  onTap: () => void;
+};
 
 /** Uma única cena por vez: os GIFs têm transparência, então empilhar cenas deixaria as anteriores visíveis. */
-function ReflexoStage({ phase, round, onSteakVisible, onTap }: StageProps) {
+function ReflexoStage({ phase, round, message, color, onSteakVisible, onTap }: StageProps) {
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -72,7 +81,8 @@ function ReflexoStage({ phase, round, onSteakVisible, onTap }: StageProps) {
         onTap();
       }}
       onKeyDown={onKeyDown}
-      className="neon-box relative aspect-square w-full max-w-[380px] touch-manipulation select-none overflow-hidden rounded-md border border-[#4a34a8] bg-[#150d33] outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]">
+      className="flex w-full flex-1 touch-manipulation select-none flex-col items-center justify-center gap-4 rounded-3xl border-[3px] bg-[#150d33] p-4 outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]"
+      style={{ borderColor: color, boxShadow: `0 0 18px ${color}55` }}>
       <img
         key={`${phase}-${round}`}
         // O bife toca uma vez só: a query nova em cada rodada faz o GIF recomeçar do primeiro quadro.
@@ -81,8 +91,11 @@ function ReflexoStage({ phase, round, onSteakVisible, onTap }: StageProps) {
         draggable={false}
         // A reação conta de quando o bife está carregado na tela, não de quando o timer disparou.
         onLoad={phase === "bife" ? onSteakVisible : undefined}
-        className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"
+        className="pointer-events-none aspect-square w-full max-w-[300px] object-contain [image-rendering:pixelated]"
       />
+      <span aria-hidden="true" className="min-h-8 font-game-pixel text-2xl" style={{ color }}>
+        {message}
+      </span>
     </button>
   );
 }
@@ -515,59 +528,37 @@ export function ReflexoGame() {
       </Shell>
     );
 
-  if (finished)
+  if (finished) {
+    const [champion] = leaderboard;
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Reflexo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <Card className="mx-auto my-[35px] flex w-full max-w-[670px] items-center rounded-[6px] p-9 text-center sm:p-9">
-            <CardContent className="flex w-full flex-col items-center gap-5">
-              <Trophy className="mb-3 text-[#fdcb6e]" size={48} />
-              <Badge variant="outline">RESULTADO FINAL</Badge>
-              <h2 className="mt-2.5 mb-[25px] font-heading text-[34px] font-bold">Pódio da alcateia</h2>
-              <p className={roomDescriptionClass}>Vence quem somou o menor tempo de reação.</p>
-              <div className="mb-[25px] grid w-full gap-2">
-                {leaderboard.map((score) => {
-                  const scoreValue = Math.floor(score.excessMs / 10);
-                  const rank = leaderboard.filter((s) => Math.floor(s.excessMs / 10) < scoreValue).length + 1;
-                  const isWinner = rank === 1;
-                  return (
-                    <div
-                      className={`grid grid-cols-[42px_1fr_auto] items-center gap-3 rounded-[6px] bg-[#1b1040] p-3.5 text-left ${isWinner ? "bg-[#fdcb6e] text-[#29223e]" : ""}`}
-                      key={score.id}>
-                      <span
-                        className={`font-heading text-xl font-bold ${isWinner ? "text-[#4b3c16]" : "text-[#bbb5d3]"}`}>
-                        {rank}º
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <strong className="whitespace-nowrap">
-                          {score.avatar} {score.name}
-                        </strong>
-                        {isWinner && (
-                          <Badge className="h-5 rounded-md bg-[#4b3c16] px-1.5 text-[10px] font-bold text-white uppercase">
-                            Vencedor
-                          </Badge>
-                        )}
-                      </div>
-                      <small className={isWinner ? "text-[#4b3c16]" : "text-[#b8b2c8]"}>
-                        {formatStopwatch(score.excessMs)}
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-              {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={backToLobby}>
-                    <RotateCcw /> Jogar novamente
-                  </GameButton>
-                </GameActions>
-              )}
-            </CardContent>
-          </Card>
+        <main className={gameMainClass}>
+          <GameHeader title="Reflexo" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium
+              lowerIsBetter
+              subtitle="Menor tempo somado de reação"
+              // em centésimos, que é a resolução do empate
+              entries={leaderboard.map(({ id, name, avatar, excessMs }) => ({ id, name, avatar, points: Math.floor(excessMs / 10) }))}
+              format={(value) => formatStopwatch(value * 10)}
+            />
+          </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Reflexo"
+              text={`Reflexo: ${champion ? `${champion.name} ganhou com ${formatStopwatch(champion.excessMs)} de reação somada` : "partida encerrada"}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}reflexo?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
+  }
 
   if (round === 0)
     return (
@@ -622,78 +613,69 @@ export function ReflexoGame() {
       </Shell>
     );
 
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5 text-center";
+
   if (podium)
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Reflexo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[25px] flex w-full max-w-[560px] flex-col items-center gap-10">
-            <div className="text-center">
-              <Badge variant="outline" className="mb-3">
-                RODADA {podium.round}/{roundCount}
-              </Badge>
-              <h2 className="font-heading text-[28px] font-bold">Pódio parcial</h2>
-            </div>
+        <main className={gameMainClass}>
+          <GameHeader title="Reflexo" subtitle={`Rodada ${podium.round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className={bodyClass}>
+            <h2 className="font-game-pixel text-xl">Pódio parcial</h2>
             <PartialPodium players={podium.scores} previousOrder={podium.previous} selfId={playerId.current} />
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" onClick={() => startRound(round + 1)}>
-                  <SkipForward /> Continuar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar a próxima rodada.</p>
-            )}
           </section>
+          <BottomDock>
+            {isHost ? (
+              <GameButton variant="game" onClick={() => startRound(round + 1)}>
+                <SkipForward /> Próxima rodada
+              </GameButton>
+            ) : (
+              <DockNote>Aguarde o anfitrião seguir.</DockNote>
+            )}
+          </BottomDock>
         </main>
       </Shell>
     );
 
+  const message = result ? resultText(result) : steakShown ? "AGORA!" : "Espere o bife…";
+  const color = result ? (result.kind === "hit" ? "#7dffb0" : "#ff8fab") : steakShown ? "#ffe14a" : "#a78bfa";
+  const myTotal = scores.find((score) => score.id === playerId.current)?.excessMs ?? 0;
+
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Reflexo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[700px] flex-col items-center gap-8">
-          <div className="flex w-full max-w-[380px] items-end justify-between gap-4">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-3 text-center">
-              <span className="text-base text-[#c9c4dd]">Rodada</span>
-              <LedSign className="w-full text-center">
-                {round}/{roundCount}
-              </LedSign>
-            </div>
-          </div>
-          <ReflexoStage
-            phase={phase}
-            round={round}
-            onSteakVisible={steakVisible}
-            onTap={tap}
+      <main className={gameMainClass}>
+        <GameHeader title="Reflexo" subtitle={`Rodada ${round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <section className={`${bodyClass} flex-1`}>
+          <StatRow
+            stats={[
+              { label: "Rodada", value: `${round}/${roundCount}` },
+              { label: "Seu total", value: formatStopwatch(myTotal), color: "var(--neon-cyan)" },
+            ]}
           />
-          <p
-            aria-live="polite"
-            className={`min-h-8 font-game-pixel text-xl ${result?.kind === "hit" ? "text-[#7dffb0]" : result ? "text-[#ff8fab]" : "text-[#c9c4dd]"}`}>
-            {result ? resultText(result) : steakShown ? "Agora!" : "Espere o bife…"}
+          <ReflexoStage phase={phase} round={round} message={message} color={color} onSteakVisible={steakVisible} onTap={tap} />
+          <p aria-live="polite" className="sr-only">
+            {message}
           </p>
-          {isHost && (
-            <>
-              <GameActions>
-                {round < roundCount ? (
-                  <GameButton disabled={!allSubmitted} onClick={showPartialPodium}>
-                    <SkipForward /> Próxima rodada
-                  </GameButton>
-                ) : (
-                  <GameButton variant="warning" disabled={!allSubmitted} onClick={finishGame}>
-                    <Trophy /> Ver pódio
-                  </GameButton>
-                )}
-              </GameActions>
-              {!allSubmitted && (
-                <small className="my-5 w-full text-center text-xs text-[#bcb5cf]">
-                  Aguardando participantes: {submitted.length}/{playerIds.length} tocaram.
-                </small>
-              )}
-            </>
-          )}
+          <DoneChips label="Quem já tocou" people={roster} done={(id) => submitted.includes(id)} />
         </section>
+        <BottomDock>
+          {!isHost ? (
+            <DockNote>{result ? "Aguarde o anfitrião seguir." : "Toque na cena quando o bife aparecer."}</DockNote>
+          ) : round < roundCount ? (
+            <GameButton disabled={!allSubmitted} onClick={showPartialPodium}>
+              <SkipForward /> Próxima rodada
+            </GameButton>
+          ) : (
+            <GameButton variant="warning" disabled={!allSubmitted} onClick={finishGame}>
+              <Trophy /> Ver pódio
+            </GameButton>
+          )}
+          {isHost && !allSubmitted && (
+            <small className="text-xs text-muted-foreground">
+              {submitted.length} de {playerIds.length} tocaram.
+            </small>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );
