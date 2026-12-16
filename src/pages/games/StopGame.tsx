@@ -42,6 +42,7 @@ import { BottomDock, DockNote } from "@/components/BottomDock";
 import { DoneChips } from "@/components/games/DoneChips";
 import { FinalPodium } from "@/components/games/FinalPodium";
 import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import {
   defaultStopCategories,
@@ -921,15 +922,6 @@ export function StopGame() {
     );
 
   const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5";
-  const statBox = (label: string, value: ReactNode, color: string) => (
-    <div className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[10px] border-2 border-border bg-card">
-      <span className="text-[11px] text-muted-foreground">{label}</span>
-      <b className="font-game-pixel text-[17px]" style={{ color }}>
-        {value}
-      </b>
-    </div>
-  );
-
   if (game.phase === "write" || game.phase === "collect") {
     const elapsed = now - game.startedAt;
     const drawing = game.phase === "write" && elapsed < DRAW_MS;
@@ -968,11 +960,13 @@ export function StopGame() {
           ) : (
             <>
               <section className={bodyClass}>
-                <div className="flex w-full gap-2">
-                  {statBox("Rodada", `${game.round}/${game.roundCount}`, "#fff")}
-                  {statBox("Letra", game.letter, "#ff6b81")}
-                  {statBox("Tempo", formatClock(secondsLeft), secondsLeft <= 10 ? "#ff3b3b" : "#00cec9")}
-                </div>
+                <StatRow
+                  stats={[
+                    { label: "Rodada", value: `${game.round}/${game.roundCount}` },
+                    { label: "Letra", value: game.letter, color: "#ff6b81" },
+                    { label: "Tempo", value: formatClock(secondsLeft), color: secondsLeft <= 10 ? "#ff3b3b" : "#00cec9" },
+                  ]}
+                />
                 <ul aria-label="Categorias" className="grid w-full grid-cols-2 gap-2">
                   {game.categories.map((category, index) => {
                     const value = myAnswers[index] ?? "";

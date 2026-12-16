@@ -5,21 +5,24 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import confetti from "canvas-confetti";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell, Switch } from "@/components";
+import { GameDialogFooter, GameHeader, NumberStepper, Shell, Switch } from "@/components";
 import { IconCounter } from "@/components/IconCounter";
 import { Label } from "@/components/ui/label";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ErrorPage } from "@/components/ErrorPage";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { NumPad } from "@/components/games/NumPad";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
 import { CofreFrame, type CofreCell } from "@/components/games/CofreFrame";
 import { HorizontalScroll } from "@/components/games/HorizontalScroll";
 import { GameButton } from "@/components/games/GameButton";
 import { GameIcon } from "@/components/games/GameIcon";
-import { LedSign } from "@/components/games/LedSign";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { PartialPodium } from "@/components/games/PartialPodium";
+import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import { useOnline } from "@/hooks/useOnline";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
@@ -53,6 +56,12 @@ type Person = { name: string; avatar: string };
 type RoomConfig = { digits: number; mode: VaultMode; livesEnabled: boolean; lives: number; strikeTried: boolean };
 type StartPayload = RoomConfig & { code: string; startedAt: number; playerIds: string[] };
 type GuessPayload = { playerId: string; guess: string; ms: number };
+
+/** O pódio ordena por `acertos * 2 + desempate`; aqui volta a ser a contagem de dígitos. */
+const formatHits = (value: number) => {
+  const hits = Math.floor(value / 2);
+  return `${hits} ${hits === 1 ? "dígito" : "dígitos"}`;
+};
 
 const digitsSchema = z.coerce
   .number()
@@ -584,7 +593,7 @@ export function NumberGame() {
 
   const history = visibleAttempts(vault, playerId.current).slice().reverse();
   const guessDigits = (attempt: (typeof history)[number]) => (
-    <span className="flex gap-1 font-game-pixel text-lg">
+    <span className="flex gap-1 font-game-pixel text-[15px]">
       {Array.from(attempt.guess, (digit, position) => (
         <span key={position} className={attempt.marks[position] === "ok" ? "text-[#39ff7a]" : "text-[#ff4552]"}>
           {digit}
@@ -593,119 +602,115 @@ export function NumberGame() {
     </span>
   );
   const status = solved ? "COFRE ABERTO!" : noLives ? "TRANCADO" : myOut ? "SEM VIDAS" : "DIGITE O CÓDIGO";
+  const [champion] = podiumOrder(podiumPlayers, true);
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Cofre" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <div
-          className={`mx-auto my-[25px] mb-[60px] flex w-full max-w-[560px] flex-col gap-6 ${over ? "" : "md:grid md:max-w-[960px] md:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] md:items-start md:gap-10"}`}>
-          <section className="flex w-full flex-col items-center gap-6">
+      <main className={gameMainClass}>
+        <GameHeader
+          title="Cofre"
+          subtitle={`PIN ${room} · ${solved ? "aberto" : noLives ? "trancado" : "valendo"}`}
+          room={{ pin: room, players: roster }}
+          leave={leaveConfig}
+        />
+        <section className="mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5 text-center">
           {solved && (
-            <h2 className="neon-text text-center font-game-pixel text-xl">
+            <h2 className="neon-text font-game-pixel text-lg">
               {people[vault.solvedBy!]?.avatar} {nameOf(vault.solvedBy)} abriu o cofre!
             </h2>
           )}
-          {noLives && <h2 className="text-center font-game-pixel text-xl text-[#ff8fab]">Ninguém abriu o cofre.</h2>}
-          <div className="flex flex-col items-center gap-1 text-center">
-            <span className="text-sm text-[#c9c4dd]">{solved ? "Tempo para abrir" : noLives ? "Tempo até o fim" : "Tempo"}</span>
-            <LedSign color={solved ? "#ffd84a" : "#00e5ff"} blinkEvery={solved ? 2 : 4} className="min-w-[140px] text-center">
-              {formatElapsed(elapsedMs)}
-            </LedSign>
-          </div>
+          {noLives && <h2 className="font-game-pixel text-lg text-[#ff8fab]">Ninguém abriu o cofre.</h2>}
 
-          {vault.lives && (
-            <ul aria-label="Vidas dos jogadores" className="flex flex-wrap justify-center gap-2">
+          <StatRow
+            stats={
+              over
+                ? [
+                    { label: solved ? "Tempo para abrir" : "Tempo até o fim", value: formatElapsed(elapsedMs), color: "#ffd84a" },
+                    { label: "Tentativas", value: vault.attempts.length },
+                  ]
+                : [
+                    { label: "Tempo", value: formatElapsed(elapsedMs), color: "#00e5ff" },
+                    { label: "Dígitos", value: vault.digits },
+                    ...(vault.lives ? [{ label: "Suas vidas", value: livesLeft(vault, playerId.current) ?? 0, color: "#ff2e93" }] : []),
+                  ]
+            }
+          />
+
+          {vault.lives && !over && (
+            <ul aria-label="Vidas dos jogadores" className="flex flex-wrap justify-center gap-1.5">
               {Object.keys(vault.lives).map((id) => (
                 <li
                   key={id}
-                  className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${isOut(vault, id) ? "border-[#4a34a8] text-[#9b97b2] opacity-60" : id === playerId.current ? "border-(--neon-cyan) text-white" : "border-[#4a34a8] text-[#e6e2f3]"}`}>
-                  {people[id]?.avatar} {nameOf(id)}
-                  <span className="ml-1 flex items-center gap-0.5">
-                    <GameIcon id="vida" size={14} /> {livesLeft(vault, id)}
-                  </span>
+                  className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${isOut(vault, id) ? "border-[#4a34a8] text-[#9b97b2] opacity-60" : id === playerId.current ? "border-(--neon-cyan) text-white" : "border-[#4a34a8] text-[#e6e2f3]"}`}>
+                  <span aria-hidden="true">{people[id]?.avatar}</span>
+                  <span className="sr-only">{nameOf(id)}</span>
+                  <GameIcon id="vida" size={14} /> {livesLeft(vault, id)}
                 </li>
               ))}
             </ul>
           )}
 
-          <CofreFrame
-            cells={cells}
-            locked={over || myOut}
-            canSubmit={typed.length === vault.digits}
-            opened={solved}
-            status={status}
-            tried={strikeTried && typed.length < vault.digits ? triedDigits(vault, playerId.current, typed.length) : undefined}
-            onDigit={pressDigit}
-            onDelete={deleteDigit}
-            onSubmit={submit}
-          />
+          <CofreFrame cells={cells} opened={solved} status={status} />
 
           {over ? (
             <>
               <p className="text-sm text-[#c9c4dd]">
                 O código era <strong className="font-game-pixel text-[#ffd84a]">{vault.code}</strong>
               </p>
-              <h3 className="font-heading text-[22px] font-bold">Quem acertou mais dígitos</h3>
-              <PartialPodium
-                players={podiumPlayers}
-                previousOrder={null}
-                selfId={playerId.current}
-                higherIsBetter
-                format={(value) => {
-                  const hits = Math.floor(value / 2);
-                  return `${hits} ${hits === 1 ? "dígito" : "dígitos"}`;
-                }}
-              />
-              {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={backToLobby}>
-                    <RotateCcw /> Jogar novamente
-                  </GameButton>
-                </GameActions>
-              )}
+              <h3 className="font-game-pixel text-[13px]">Quem acertou mais dígitos</h3>
+              <PartialPodium players={podiumPlayers} previousOrder={null} selfId={playerId.current} higherIsBetter format={formatHits} />
             </>
           ) : (
-            !isHost && <p className={`${roomDescriptionClass} text-center`}>Quem descobrir o código primeiro abre o cofre.</p>
-          )}
-          </section>
-          {!over && (
-            <aside aria-label="Histórico" className="w-full md:sticky md:top-4">
-              <h3 className="mb-10 text-center text-base font-bold text-[#c2b9d1] md:text-left">Histórico de combinações</h3>
+            <div className="flex w-full min-w-0 flex-col gap-2 text-left">
+              <h3 className="font-game-pixel text-xs">Histórico</h3>
               {history.length === 0 ? (
-                <p className="text-center text-sm text-[#9b97b2]">Nenhuma combinação digitada ainda.</p>
+                <p className="text-xs text-[#9b97b2]">Quem descobrir o código primeiro abre o cofre.</p>
               ) : (
-                <div className="mt-3">
-                  <HorizontalScroll label="Histórico de combinações" resetKey={history.length} className="md:hidden">
-                    {history.map((attempt, index) => (
-                      <li
-                        key={history.length - index}
-                        className="flex min-w-[96px] flex-col items-center gap-1 rounded-md border border-[#4a34a8] bg-[#150d33] px-3 py-2">
-                        <span className="max-w-[120px] truncate text-xs text-[#c2b9d1]">
-                          {people[attempt.playerId]?.avatar} {nameOf(attempt.playerId)}
-                        </span>
-                        {guessDigits(attempt)}
-                      </li>
-                    ))}
-                  </HorizontalScroll>
-                  <ol
-                    aria-label="Histórico de combinações"
-                    className="hidden max-h-[calc(100dvh-8rem)] gap-2 overflow-y-auto overscroll-contain pr-1 md:grid">
-                    {history.map((attempt, index) => (
-                      <li
-                        key={history.length - index}
-                        className="flex items-center justify-between gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] px-3 py-2">
-                        <span className="min-w-0 truncate text-sm text-[#c2b9d1]">
-                          {people[attempt.playerId]?.avatar} {nameOf(attempt.playerId)}
-                        </span>
-                        {guessDigits(attempt)}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <HorizontalScroll label="Histórico de combinações" resetKey={history.length}>
+                  {history.map((attempt, index) => (
+                    <li
+                      key={history.length - index}
+                      className="flex min-w-[88px] flex-col items-center gap-1 rounded-lg border border-[#4a34a8] bg-[#150d33] px-2.5 py-2">
+                      <span className="max-w-[120px] truncate text-[11px] text-[#c2b9d1]">
+                        {people[attempt.playerId]?.avatar} {attempt.playerId === playerId.current ? "Você" : nameOf(attempt.playerId)}
+                      </span>
+                      {guessDigits(attempt)}
+                    </li>
+                  ))}
+                </HorizontalScroll>
               )}
-            </aside>
+            </div>
           )}
-        </div>
+        </section>
+        <BottomDock>
+          {over ? (
+            <>
+              {isHost && (
+                <GameButton variant="game" onClick={backToLobby}>
+                  <RotateCcw /> Jogar de novo
+                </GameButton>
+              )}
+              <ShareButton
+                title="Cofre"
+                text={
+                  solved
+                    ? `Cofre: ${nameOf(vault.solvedBy)} abriu o código de ${vault.digits} dígitos em ${formatElapsed(elapsedMs)}. Joga com a gente!`
+                    : `Cofre: ninguém abriu o código. ${champion ? `${nameOf(champion)} chegou mais perto.` : ""} Joga com a gente!`
+                }
+                url={`${window.location.origin}${import.meta.env.BASE_URL}number?pin=${room}`}
+              />
+            </>
+          ) : myOut ? (
+            <DockNote>Sem vidas. Acompanhe a partida.</DockNote>
+          ) : (
+            <NumPad
+              canSubmit={typed.length === vault.digits}
+              struck={strikeTried && typed.length < vault.digits ? triedDigits(vault, playerId.current, typed.length) : undefined}
+              onDigit={pressDigit}
+              onBackspace={deleteDigit}
+              onSubmit={submit}
+            />
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );
