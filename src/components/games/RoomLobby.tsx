@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { BottomDock } from "@/components/BottomDock";
+import { BottomDock, DockNote } from "@/components/BottomDock";
 import { GameButton } from "@/components/games/GameButton";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
@@ -68,9 +68,7 @@ export function RoomLobby({ game, pin, players, isHost, action, tags, hint, extr
         {isHost ? (
           action
         ) : (
-          <p className="flex min-h-[52px] items-center justify-center rounded-lg border-2 border-dashed border-border px-3 font-game-pixel text-[11px] text-muted-foreground uppercase">
-            Aguardando o anfitrião…
-          </p>
+          <DockNote>Aguardando o anfitrião…</DockNote>
         )}
         {extra}
         {hint && <small className="text-xs text-muted-foreground">{hint}</small>}

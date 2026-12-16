@@ -11,3 +11,12 @@ export function BottomDock({ children }: { children: ReactNode }) {
     </footer>
   );
 }
+
+/** Ocupa o lugar do botão no rodapé quando a vez é de outra pessoa. */
+export function DockNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex min-h-[52px] items-center justify-center rounded-lg border-2 border-dashed border-border px-3 font-game-pixel text-[11px] text-muted-foreground uppercase">
+      {children}
+    </p>
+  );
+}

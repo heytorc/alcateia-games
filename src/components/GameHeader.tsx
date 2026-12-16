@@ -15,7 +15,7 @@ import { ProfileDialog } from "@/components/ProfileDialog";
 /** Saída da sala: o anfitrião encerra a sala para todos; os demais só saem. Sempre pede confirmação. */
 export type RoomLeave = { host: boolean; onConfirm: () => void };
 
-export function GameHeader({ title, onSettings, onReset, room, actions, leave }: { title: string; onSettings?: () => void; onReset?: () => void; room?: RoomInfo; actions?: ReactNode; leave?: RoomLeave }) {
+export function GameHeader({ title, subtitle, onSettings, onReset, room, actions, leave }: { title: string; /** Onde a partida está (ex.: "Rodada 3 de 10"); sem ele, o PIN da sala. */ subtitle?: string; onSettings?: () => void; onReset?: () => void; room?: RoomInfo; actions?: ReactNode; leave?: RoomLeave }) {
   const { soundEnabled, setSoundEnabled, profile } = useGameStore();
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -37,7 +37,7 @@ export function GameHeader({ title, onSettings, onReset, room, actions, leave }:
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h1 className="truncate font-game-pixel text-[14px] font-bold text-white">{title}</h1>
-            <span className="truncate text-xs text-secondary">{room ? `PIN ${room.pin}` : "Alcateia Games"}</span>
+            <span className="truncate text-xs text-secondary">{subtitle ?? (room ? `PIN ${room.pin}` : "Alcateia Games")}</span>
           </div>
           {actions}
           {onSettings && (
