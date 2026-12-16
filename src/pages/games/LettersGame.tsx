@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { Dices } from "lucide-react";
 import { GameIcon } from "@/components/games/GameIcon";
 
 import { Countdown, NumberStepper, SettingRow, SettingsPanel, Switch } from "@/components";
@@ -10,6 +11,7 @@ import { History } from "@/components/games/History";
 import { NeonSpark } from "@/components/games/NeonSpark";
 
 import { Button } from "@/components/ui/button";
+import { GameButton } from "@/components/games/GameButton";
 
 import { playDrawSound, playTimerEndSound } from "@/lib/audio";
 
@@ -49,6 +51,12 @@ export function LettersGame() {
   return (
     <GameLayout
       title="Letras"
+      subtitle={history.length === 0 ? "Um aparelho só" : `${history.length} ${history.length === 1 ? "letra sorteada" : "letras sorteadas"}`}
+      action={
+        <GameButton variant="game" onClick={draw}>
+          <Dices /> Sortear letra
+        </GameButton>
+      }
       onSettings={() => setSettingsOpen(true)}
       onReset={reset}
       resetOpen={resetOpen}
@@ -57,7 +65,7 @@ export function LettersGame() {
         type="button"
         variant="ghost"
         aria-label="Sortear uma letra"
-        className={`h-auto min-h-[430px] w-full flex-1 relative cursor-pointer neon-box [--neon-c:var(--stage-color)] rounded-md bg-[color-mix(in_srgb,var(--stage-color)_16%,#0a0618)] p-6 text-center text-white shadow-[0_0_18px_var(--stage-color),inset_0_0_22px_color-mix(in_srgb,var(--stage-color)_35%,transparent)] hover:bg-[color-mix(in_srgb,var(--stage-color)_22%,#0a0618)] hover:text-white max-[760px]:min-h-[370px] ${
+        className={`h-auto min-h-[300px] w-full flex-1 relative cursor-pointer neon-box [--neon-c:var(--stage-color)] rounded-md bg-[color-mix(in_srgb,var(--stage-color)_16%,#0a0618)] p-6 text-center text-white shadow-[0_0_18px_var(--stage-color),inset_0_0_22px_color-mix(in_srgb,var(--stage-color)_35%,transparent)] hover:bg-[color-mix(in_srgb,var(--stage-color)_22%,#0a0618)] hover:text-white ${
           drawn
             ? "flex flex-col items-stretch justify-between px-[clamp(24px,5vw,64px)] py-[clamp(30px,5vh,54px)]"
             : "grid place-items-center"
@@ -80,7 +88,7 @@ export function LettersGame() {
         </div>
         {settings.countdownEnabled && drawn && <Countdown key={countdownKey} seconds={settings.countdownSeconds} onDone={() => playTimerEndSound(soundEnabled)} />}
       </Button>
-      <History items={history} />
+      <History items={[...history].reverse()} />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <SettingRow label="Sortear letras repetidas">
           <Switch checked={settings.allowRepeats} onChange={(allowRepeats) => updateSettings({ allowRepeats })} />

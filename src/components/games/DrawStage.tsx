@@ -26,7 +26,7 @@ export function DrawStage({ color, icon, ariaLabel, idleText, resultLabel, value
       type="button"
       variant="ghost"
       aria-label={ariaLabel}
-      className="grid h-auto min-h-[430px] w-full flex-1 relative cursor-pointer place-items-center neon-box [--neon-c:var(--stage-color)] rounded-md bg-[color-mix(in_srgb,var(--stage-color)_16%,#0a0618)] hover:bg-[color-mix(in_srgb,var(--stage-color)_22%,#0a0618)] p-6 text-center text-white hover:text-white max-[760px]:min-h-[370px]"
+      className="grid h-auto min-h-[300px] w-full flex-1 relative cursor-pointer place-items-center neon-box [--neon-c:var(--stage-color)] rounded-md bg-[color-mix(in_srgb,var(--stage-color)_16%,#0a0618)] hover:bg-[color-mix(in_srgb,var(--stage-color)_22%,#0a0618)] p-6 text-center text-white hover:text-white"
       style={{ "--stage-color": color } as CSSProperties}
       onClick={onDraw}>
       <NeonSpark trigger={trigger} />

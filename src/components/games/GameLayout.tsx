@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
 
 import { ConfirmDialog, GameHeader, Shell } from "@/components";
+import { BottomDock } from "@/components/BottomDock";
+import { gameMainClass } from "@/components/games/room-styles";
 
 export function GameLayout({
   title,
+  subtitle,
+  action,
   children,
   settings,
   onSettings,
@@ -12,6 +16,9 @@ export function GameLayout({
   setResetOpen,
 }: {
   title: string;
+  subtitle: string;
+  /** Ação principal, presa ao rodapé. */
+  action: ReactNode;
   children: ReactNode;
   settings?: ReactNode;
   onSettings?: () => void;
@@ -21,9 +28,10 @@ export function GameLayout({
 }) {
   return (
     <Shell>
-      <main className="mx-auto w-[min(1180px,calc(100%-40px))] max-[760px]:w-[min(100%-28px,1180px)]">
-        <GameHeader title={title} onSettings={onSettings} onReset={() => setResetOpen(true)} />
-        <div className="flex min-h-[540px] flex-col gap-[15px] max-[760px]:min-h-[calc(100vh-240px)]">{children}</div>
+      <main className={gameMainClass}>
+        <GameHeader title={title} subtitle={subtitle} onSettings={onSettings} onReset={() => setResetOpen(true)} />
+        <div className="mb-4 flex w-full flex-1 flex-col gap-3.5">{children}</div>
+        <BottomDock>{action}</BottomDock>
         {settings}
         <ConfirmDialog
           open={resetOpen}

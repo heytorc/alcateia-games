@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
+import { Dices } from "lucide-react";
 import { GameIcon } from "@/components/games/GameIcon";
 
 import { NumberStepper, SettingRow, SettingsPanel } from "@/components";
@@ -68,6 +69,12 @@ export function PasswordGame() {
   return (
     <GameLayout
       title="Mega senha"
+      subtitle={round.length === 0 ? "Um aparelho só" : "Rodada no ar"}
+      action={
+        <GameButton variant="game" onClick={draw} disabled={tuning}>
+          <Dices /> Sortear rodada
+        </GameButton>
+      }
       onSettings={() => setSettingsOpen(true)}
       onReset={() => {
         setRound([]);
