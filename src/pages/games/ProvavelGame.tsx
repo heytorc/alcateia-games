@@ -1,13 +1,16 @@
 import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
+import { Eye, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
-import { Badge } from "@/components/ui/badge";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
 import { Label } from "@/components/ui/label";
 import { playSuccessHorn, playTuningSound } from "@/lib/audio";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
 import { supabase } from "@/lib/realtime";
 import { addVotes, finalStandings, leaders, tallyVotes, type Person, type Tally, type Votes } from "@/lib/provavel-rules";
 import { createRoomPin, drawUnique, tabClientId } from "@/lib/utils";
@@ -17,12 +20,11 @@ import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useWords } from "@/hooks/useWords";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomLobby } from "@/components/games/RoomLobby";
@@ -449,28 +451,38 @@ export function ProvavelGame() {
       </Shell>
     );
 
-  if (finished)
+  if (finished) {
+    const winners = leaders(standings).map((entry) => entry.name);
+    const title =
+      winners.length === 0 ? "Ninguém recebeu voto" : winners.length === 1 ? `${winners[0]}, a lenda da noite` : `Empate no topo: ${winners.join(", ")}`;
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Quem seria?" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[35px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
-            <Trophy className="text-[#fdcb6e]" size={48} />
-            <Badge variant="outline">RESULTADO FINAL</Badge>
-            <h2 className="font-heading text-[30px] font-bold">Mais votado da noite</h2>
-            <p className="font-game-pixel text-lg text-[#fdcb6e]">{leaderText(leaders(standings))}</p>
-            <VoteBars tally={standings} selfId={playerId.current} />
-            {isHost && (
-              <GameActions>
-                <GameButton variant="game" onClick={backToLobby}>
-                  <RotateCcw /> Jogar novamente
-                </GameButton>
-              </GameActions>
-            )}
+        <main className={gameMainClass}>
+          <GameHeader title="Quem seria?" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium
+              title={title}
+              subtitle={`Mais votado em ${roundCount} ${roundCount === 1 ? "pergunta" : "perguntas"}`}
+              entries={standings.map(({ id, name, avatar, votes }) => ({ id, name, avatar, points: votes }))}
+              format={(votes) => `${votes} ${votes === 1 ? "voto" : "votos"}`}
+            />
           </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Quem seria mais provável?"
+              text={`Quem seria mais provável?: ${title}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}provavel?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
+  }
 
   if (round === 0)
     return (
@@ -528,31 +540,28 @@ export function ProvavelGame() {
 
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Quem seria?" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-8">
-          <LedSign className="w-full max-w-[220px] text-center">
-            {round}/{roundCount}
-          </LedSign>
+      <main className={gameMainClass}>
+        <GameHeader title="Quem seria?" subtitle={`Pergunta ${round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <section className="mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5 text-center">
           <article
             aria-live="polite"
-            className="neon-box flex w-full flex-col gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] p-6 text-center [--neon-c:#00cec9]">
-            <p className="text-xs tracking-[.12em] text-[#9b97b2] uppercase">Quem é mais provável de…</p>
-            <h2 className="font-game-pixel text-[clamp(18px,5vw,28px)] leading-snug text-white">{question}?</h2>
+            className="neon-box flex w-full flex-col gap-3 rounded-xl border border-[#4a34a8] bg-[#150d33] p-4 [--neon-c:#00cec9]">
+            <p className="text-xs text-muted-foreground">Quem é mais provável de…</p>
+            <h2 className="font-game-pixel text-[clamp(18px,5vw,26px)] leading-snug text-white">{question}?</h2>
           </article>
 
           {revealed ? (
-            <div className="flex w-full flex-col items-center gap-4 text-center">
-              <p className="text-sm text-[#c9c4dd]">Mais votado</p>
-              <p className="font-game-pixel text-lg text-[#fdcb6e]">{leaderText(leaders(tally))}</p>
+            <>
+              <p className="text-sm text-muted-foreground">Mais votado</p>
+              <p className="font-game-pixel text-2xl text-[#fdcb6e]">{leaderText(leaders(tally))}</p>
               <VoteBars tally={tally} selfId={playerId.current} />
-            </div>
+            </>
           ) : (
-            <div className="flex w-full flex-col gap-3">
-              <h3 className="text-center text-base font-bold text-[#c2b9d1]">
+            <>
+              <h3 className="text-[13px] text-[var(--neon-cyan)]">
                 {myVote ? "Voto registrado. Dá para trocar até a revelação." : "Toque em quem você escolhe"}
               </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
                 {Object.entries(players).map(([id, player]) => (
                   <GameButton
                     key={id}
@@ -565,38 +574,27 @@ export function ProvavelGame() {
                   </GameButton>
                 ))}
               </div>
-              <ul aria-label="Quem já votou" className="flex flex-wrap justify-center gap-2">
-                {Object.entries(players).map(([id, player]) => (
-                  <li
-                    key={id}
-                    className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${votes[id] ? "border-[#2ecc71] text-[#7dffb0]" : "border-[#4a34a8] text-[#9b97b2]"}`}>
-                    {votes[id] && <Check size={12} />}
-                    {player.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
+              <DoneChips label="Quem já votou" people={roster} done={(id) => Boolean(votes[id])} />
+            </>
           )}
-
-          {isHost && (
-            <GameActions>
-              {!revealed ? (
-                <GameButton variant="info" disabled={voters.length === 0} onClick={reveal}>
-                  <Eye /> Revelar votos ({voters.length}/{playerIds.length})
-                </GameButton>
-              ) : round < roundCount ? (
-                <GameButton onClick={() => startRound(round + 1)}>
-                  <SkipForward /> Próxima pergunta
-                </GameButton>
-              ) : (
-                <GameButton variant="warning" onClick={finishGame}>
-                  <Trophy /> Ver resultado
-                </GameButton>
-              )}
-            </GameActions>
-          )}
-          {!isHost && revealed && <p className={roomDescriptionClass}>Aguarde o anfitrião seguir.</p>}
         </section>
+        <BottomDock>
+          {!isHost ? (
+            <DockNote>{revealed ? "Aguarde o anfitrião seguir." : "O anfitrião revela os votos."}</DockNote>
+          ) : !revealed ? (
+            <GameButton variant="info" disabled={voters.length === 0} onClick={reveal}>
+              <Eye /> Revelar votos ({voters.length}/{playerIds.length})
+            </GameButton>
+          ) : round < roundCount ? (
+            <GameButton variant="game" onClick={() => startRound(round + 1)}>
+              <SkipForward /> Próxima pergunta
+            </GameButton>
+          ) : (
+            <GameButton variant="warning" onClick={finishGame}>
+              <Trophy /> Ver resultado
+            </GameButton>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );
