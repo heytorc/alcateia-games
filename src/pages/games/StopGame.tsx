@@ -1,12 +1,11 @@
 import { RoomEntry } from "@/components/games/RoomEntry";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, Hand, Play, Plus, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
-import { Badge } from "@/components/ui/badge";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { playDrawSound, playSuccessHorn, playTickSound, playTimerEndSound } from "@/lib/audio";
@@ -31,15 +30,18 @@ import { useRoomWake } from "@/hooks/useRoomWake";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import { BottomSheet } from "@/components/BottomSheet";
 import { PartialPodium, podiumOrder, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import {
   defaultStopCategories,
@@ -159,45 +161,31 @@ function LetterStage({ letter, elapsed }: { letter: string; elapsed: number }) {
   );
 }
 
-/** Tela cheia com a placa STOP para todos, entre o fim da escrita e a revisão das respostas. */
-function StopOverlay({
-  stopper,
-  isHost,
-  canContinue,
-  onContinue,
-}: {
-  stopper: Person | null;
-  isHost: boolean;
-  canContinue: boolean;
-  onContinue: () => void;
-}) {
+/** Placa STOP para todos, entre o fim da escrita e a revisão das respostas. */
+function StopCard({ stopper, children }: { stopper: Person | null; children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="stop-overlay-title"
-      aria-describedby="stop-overlay-reason"
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-[#0a0618]/95 p-6 text-center backdrop-blur-sm">
+    <section
+      role="status"
+      className="mx-auto mb-4 flex w-full max-w-[520px] flex-1 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[#e0243c] bg-card p-4 text-center">
       <motion.div
         initial={reduceMotion ? false : { scale: 0.3, rotate: -14, opacity: 0 }}
         animate={{ scale: 1, rotate: 0, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 14 }}
-        className="drop-shadow-[0_0_40px_#e0243c]">
-        <h2 id="stop-overlay-title">
-          <svg role="img" aria-label="STOP!" viewBox="0 0 220 220" className="h-auto w-[min(260px,70vw)]">
-            <polygon points="67,5 153,5 215,67 215,153 153,215 67,215 5,153 5,67" fill="#e0243c" stroke="#fff" strokeWidth={9} />
-            <text x={110} y={112} textAnchor="middle" dominantBaseline="central" fontSize={50} fill="#fff" className="font-game-pixel">
-              STOP!
-            </text>
-          </svg>
-        </h2>
+        className="drop-shadow-[0_0_30px_#e0243c]">
+        <svg role="img" aria-label="STOP!" viewBox="0 0 220 220" className="h-auto w-[min(220px,60vw)]">
+          <polygon points="67,5 153,5 215,67 215,153 153,215 67,215 5,153 5,67" fill="#e0243c" stroke="#fff" strokeWidth={9} />
+          <text x={110} y={112} textAnchor="middle" dominantBaseline="central" fontSize={50} fill="#fff" className="font-game-pixel">
+            STOP!
+          </text>
+        </svg>
       </motion.div>
-      <p id="stop-overlay-reason" className="font-game-pixel text-base text-[#ffd0d0]">
+      <h2 className="font-game-pixel text-base leading-snug text-white">
         {stopper ? `${stopper.avatar} ${stopper.name} parou a rodada` : "Tempo esgotado!"}
-      </p>
+      </h2>
+      {children}
       {!reduceMotion && (
-        <div aria-hidden="true" className="h-1 w-[min(320px,80vw)] overflow-hidden rounded-full bg-white/10">
+        <div aria-hidden="true" className="h-1 w-[min(320px,100%)] overflow-hidden rounded-full bg-white/10">
           <motion.div
             className="h-full bg-[#e0243c]"
             initial={{ width: "0%" }}
@@ -206,16 +194,7 @@ function StopOverlay({
           />
         </div>
       )}
-      {isHost ? (
-        <GameActions>
-          <GameButton variant="game" autoFocus disabled={!canContinue} onClick={onContinue}>
-            <SkipForward /> {canContinue ? "Continuar" : "Esperando respostas…"}
-          </GameButton>
-        </GameActions>
-      ) : (
-        <p className="text-sm text-[#c9c4dd]">As respostas aparecem em instantes.</p>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -870,36 +849,42 @@ export function StopGame() {
       </Shell>
     );
 
-  const header = (withSettings = false) => (
+  const header = (withSettings = false, subtitle?: string) => (
     <GameHeader
       title="Stop"
+      subtitle={subtitle}
       room={{ pin: room, players: roster }}
       onSettings={withSettings && isHost ? openSettings : undefined}
       leave={leaveConfig}
     />
   );
 
-  if (finished)
+  if (finished) {
+    const entries = podiumPlayers.map(({ id, name, avatar, excessMs }) => ({ id, name, avatar, points: excessMs }));
+    const [champion] = [...entries].sort((a, b) => b.points - a.points);
     return (
       <Shell>
-        <main className={roomPageClass}>
-          {header()}
-          <section className="mx-auto my-[35px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
-            <Trophy className="text-[#fdcb6e]" size={48} />
-            <Badge variant="outline">RESULTADO FINAL</Badge>
-            <h2 className="font-heading text-[30px] font-bold">Quem mais pontuou</h2>
-            <PartialPodium players={podiumPlayers} previousOrder={null} selfId={playerId.current} higherIsBetter format={formatPoints} />
-            {isHost && (
-              <GameActions>
-                <GameButton variant="game" onClick={backToLobby}>
-                  <RotateCcw /> Jogar novamente
-                </GameButton>
-              </GameActions>
-            )}
+        <main className={gameMainClass}>
+          {header(false, "Fim de jogo")}
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium entries={entries} subtitle={game ? `${game.round} ${game.round === 1 ? "rodada jogada" : "rodadas jogadas"}` : undefined} />
           </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Stop"
+              text={`Stop: ${champion ? `${champion.name} ganhou com ${formatPoints(champion.points)}` : "partida encerrada"}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}stop?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
+  }
 
   if (!game)
     return (
@@ -935,10 +920,14 @@ export function StopGame() {
       </Shell>
     );
 
-  const roundLabel = (
-    <LedSign className="w-full max-w-[220px] text-center">
-      {game.round}/{game.roundCount}
-    </LedSign>
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5";
+  const statBox = (label: string, value: ReactNode, color: string) => (
+    <div className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[10px] border-2 border-border bg-card">
+      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <b className="font-game-pixel text-[17px]" style={{ color }}>
+        {value}
+      </b>
+    </div>
   );
 
   if (game.phase === "write" || game.phase === "collect") {
@@ -949,31 +938,42 @@ export function StopGame() {
     const allFilled = myAnswers.length > 0 && myAnswers.every((answer) => answer.trim());
     return (
       <Shell>
-        <main className={roomPageClass}>
-          {header()}
-          <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[760px] flex-col items-center gap-6">
-            {drawing ? (
-              <>
-                {roundLabel}
+        <main className={gameMainClass}>
+          {header(false, `Rodada ${game.round} de ${game.roundCount}`)}
+          {game.phase === "collect" ? (
+            <>
+              <StopCard stopper={game.stoppedBy ? (people[game.stoppedBy] ?? null) : null}>
+                <p className="text-sm text-[#c9c4dd]">{allAnswered ? "Todas as respostas chegaram." : "Recebendo as respostas de todos…"}</p>
+                <DoneChips label="Quem já mandou" people={roster} done={(id) => id in answers} />
+              </StopCard>
+              <BottomDock>
+                {isHost ? (
+                  <GameButton variant="game" autoFocus disabled={!allAnswered} onClick={() => void openReview()}>
+                    <SkipForward /> {allAnswered ? "Continuar" : "Esperando respostas…"}
+                  </GameButton>
+                ) : (
+                  <DockNote>As respostas aparecem em instantes.</DockNote>
+                )}
+              </BottomDock>
+            </>
+          ) : drawing ? (
+            <>
+              <section className="mx-auto mb-4 flex w-full max-w-[520px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[#e0243c] bg-card p-4">
                 <LetterStage letter={game.letter} elapsed={elapsed} />
-              </>
-            ) : (
-              <>
-                <div className="grid w-full max-w-[600px] grid-cols-3 items-center gap-2">
-                  <LedSign className="text-center">
-                    {game.round}/{game.roundCount}
-                  </LedSign>
-                  <div className="flex flex-col items-center">
-                    <span className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">Letra</span>
-                    <span className="font-game-pixel text-5xl leading-none text-white [text-shadow:0_0_10px_#e0243c,0_0_28px_#e0243c]">
-                      {game.letter}
-                    </span>
-                  </div>
-                  <LedSign className="text-center" color={secondsLeft <= 10 ? "#ff3b3b" : "#00cec9"}>
-                    {formatClock(secondsLeft)}
-                  </LedSign>
+              </section>
+              <BottomDock>
+                <DockNote>Prepare-se para escrever…</DockNote>
+              </BottomDock>
+            </>
+          ) : (
+            <>
+              <section className={bodyClass}>
+                <div className="flex w-full gap-2">
+                  {statBox("Rodada", `${game.round}/${game.roundCount}`, "#fff")}
+                  {statBox("Letra", game.letter, "#ff6b81")}
+                  {statBox("Tempo", formatClock(secondsLeft), secondsLeft <= 10 ? "#ff3b3b" : "#00cec9")}
                 </div>
-                <ul aria-label="Categorias" className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                <ul aria-label="Categorias" className="grid w-full grid-cols-2 gap-2">
                   {game.categories.map((category, index) => {
                     const value = myAnswers[index] ?? "";
                     const filled = Boolean(value.trim());
@@ -982,11 +982,11 @@ export function StopGame() {
                     return (
                       <li
                         key={category}
-                        className={`flex flex-col gap-2.5 rounded-md border-2 bg-[#150d33] p-4 transition-colors ${
+                        className={`flex min-w-0 flex-col gap-1.5 rounded-[10px] border-2 bg-[#150d33] p-2.5 transition-colors ${
                           ok ? "border-[#3ddc84]/70" : filled ? "border-[#ff8fab]/70" : "border-[#4a34a8]"
                         }`}>
                         <label htmlFor={inputId} className="flex items-center justify-between gap-2">
-                          <span className="font-game-pixel text-xs tracking-[.08em] text-[#c2b9d1] uppercase">{category}</span>
+                          <span className="truncate text-[11px] text-[#b9a9e6]">{category}</span>
                           {ok ? (
                             <Check aria-label="Começa com a letra" size={16} className="shrink-0 text-[#3ddc84]" />
                           ) : (
@@ -1010,32 +1010,20 @@ export function StopGame() {
                           onChange={(event) =>
                             setMyAnswers((current) => current.map((answer, position) => (position === index ? event.target.value : answer)))
                           }
-                          className="h-11 border-[#4a34a8] bg-[#0f0a26] text-base"
+                          className="h-10 min-w-0 border-[#4a34a8] bg-[#0f0a26] text-base"
                         />
                       </li>
                     );
                   })}
                 </ul>
-                {game.phase === "write" && (
-                  <div className="flex flex-col items-center gap-2">
-                    <GameActions>
-                      <GameButton variant="game" disabled={locked || !allFilled} onClick={() => sendStop(playerId.current)}>
-                        <Hand /> STOP!
-                      </GameButton>
-                    </GameActions>
-                    {!allFilled && <small className="text-xs text-[#bcb5cf]">Preencha todas as categorias para usar o STOP!</small>}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-          {game.phase === "collect" && (
-            <StopOverlay
-              stopper={game.stoppedBy ? (people[game.stoppedBy] ?? null) : null}
-              isHost={isHost}
-              canContinue={allAnswered}
-              onContinue={() => void openReview()}
-            />
+              </section>
+              <BottomDock>
+                <GameButton variant="game" disabled={locked || !allFilled} onClick={() => sendStop(playerId.current)}>
+                  <Hand /> STOP!
+                </GameButton>
+                {!allFilled && <small className="text-xs text-muted-foreground">Preencha todas as categorias para liberar o STOP!</small>}
+              </BottomDock>
+            </>
           )}
         </main>
       </Shell>
@@ -1048,34 +1036,31 @@ export function StopGame() {
     const last = step === game.categories.length - 1;
     return (
       <Shell>
-        <main className={roomPageClass}>
-          {header()}
-          <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-6">
-            {roundLabel}
-            <div className="flex w-full flex-col items-center gap-3 text-center">
-              <p className="text-xs tracking-[.12em] text-[#9b97b2] uppercase">
-                Letra {game.letter} · Categoria {step + 1} de {game.categories.length}
-              </p>
-              <ol aria-label="Categorias da revisão" className="flex flex-wrap justify-center gap-1.5">
-                {game.categories.map((item, index) => (
-                  <li
-                    key={item}
-                    aria-current={index === step ? "step" : undefined}
-                    title={item}
-                    className={`h-2 rounded-full transition-all ${index === step ? "w-6 bg-[#e0243c]" : index < step ? "w-2 bg-[#c2b9d1]" : "w-2 bg-[#4a34a8]"}`}
-                  />
-                ))}
-              </ol>
-              <motion.h2
-                key={category}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                aria-live="polite"
-                className="font-game-pixel text-[clamp(22px,6vw,32px)] leading-tight text-white">
-                {category}
-              </motion.h2>
-              <p className="text-sm text-[#c9c4dd]">Discutam e toquem numa resposta para votar que ela não vale. A maioria dos outros jogadores anula.</p>
-            </div>
+        <main className={gameMainClass}>
+          {header(false, `Revisão · rodada ${game.round}`)}
+          <section className={`${bodyClass} text-center`}>
+            <p className="text-[13px] text-secondary">
+              Letra {game.letter} · categoria {step + 1} de {game.categories.length}
+            </p>
+            <ol aria-label="Categorias da revisão" className="flex w-full gap-1.5">
+              {game.categories.map((item, index) => (
+                <li
+                  key={item}
+                  aria-current={index === step ? "step" : undefined}
+                  title={item}
+                  className={`h-2 flex-1 rounded-full ${index <= step ? "bg-primary" : "bg-border"}`}
+                />
+              ))}
+            </ol>
+            <motion.h2
+              key={category}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              aria-live="polite"
+              className="font-game-pixel text-[clamp(22px,7vw,28px)] leading-tight text-white">
+              {category}
+            </motion.h2>
+            <p className="text-[13px] text-[#c9c4dd]">Toque numa resposta para votar que ela não vale. A maioria dos outros jogadores anula.</p>
             <ul aria-label={`Respostas de ${category}`} className="flex w-full flex-col gap-2">
               {Object.entries(answers).map(([authorId, list]) => {
                 const answer = list[step] ?? "";
@@ -1120,8 +1105,10 @@ export function StopGame() {
                 );
               })}
             </ul>
+          </section>
+          <BottomDock>
             {isHost ? (
-              <GameActions>
+              <>
                 {last ? (
                   <GameButton variant="game" onClick={confirmScores}>
                     <Check /> Confirmar pontos
@@ -1136,42 +1123,45 @@ export function StopGame() {
                     <ChevronLeft /> Categoria anterior
                   </GameButton>
                 )}
-              </GameActions>
+              </>
             ) : (
-              <p className={roomDescriptionClass}>O anfitrião avança quando a discussão acabar.</p>
+              <DockNote>O anfitrião avança quando a discussão acabar.</DockNote>
             )}
-          </section>
+          </BottomDock>
         </main>
       </Shell>
     );
   }
 
-  const myGain = roundGain[playerId.current];
   return (
     <Shell>
-      <main className={roomPageClass}>
-        {header()}
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-6">
-          {roundLabel}
-          <h2 className="font-heading text-[26px] font-bold">Placar após a rodada {game.round}</h2>
-          <PartialPodium players={podiumPlayers} previousOrder={previousOrder} selfId={playerId.current} higherIsBetter format={formatPoints} />
-          {myGain !== undefined && <p className="text-sm text-[#c9c4dd]">Você fez +{formatPoints(myGain)} nesta rodada.</p>}
-          {isHost ? (
-            <GameActions>
-              {game.round < game.roundCount ? (
-                <GameButton onClick={() => startRound(game.round + 1)}>
-                  <SkipForward /> Próxima rodada
-                </GameButton>
-              ) : (
-                <GameButton variant="warning" onClick={finishGame}>
-                  <Trophy /> Ver pódio
-                </GameButton>
-              )}
-            </GameActions>
-          ) : (
-            <p className={roomDescriptionClass}>Aguarde o anfitrião seguir.</p>
-          )}
+      <main className={gameMainClass}>
+        {header(false, `Placar · rodada ${game.round} de ${game.roundCount}`)}
+        <section className={bodyClass}>
+          <h2 className="font-game-pixel text-xl">Pódio parcial</h2>
+          <PartialPodium
+            players={podiumPlayers.map((player) => ({ ...player, note: roundGain[player.id] !== undefined ? `+${roundGain[player.id]}` : undefined }))}
+            previousOrder={previousOrder}
+            selfId={playerId.current}
+            higherIsBetter
+            format={formatPoints}
+          />
         </section>
+        <BottomDock>
+          {isHost ? (
+            game.round < game.roundCount ? (
+              <GameButton onClick={() => startRound(game.round + 1)}>
+                <SkipForward /> Próxima rodada
+              </GameButton>
+            ) : (
+              <GameButton variant="warning" onClick={finishGame}>
+                <Trophy /> Ver pódio
+              </GameButton>
+            )
+          ) : (
+            <DockNote>Aguarde o anfitrião seguir.</DockNote>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );

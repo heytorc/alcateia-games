@@ -1,6 +1,6 @@
 import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Play, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
+import { Check, Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { motion, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
@@ -13,12 +13,13 @@ import { GameButton } from "@/components/games/GameButton";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { LedDigit } from "@/components/games/LedDigits";
 import { DoneChips } from "@/components/games/DoneChips";
-import { GameIcon } from "@/components/games/GameIcon";
+import { FinalPodium } from "@/components/games/FinalPodium";
 import { NumPad } from "@/components/games/NumPad";
 import { PartialPodium, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { gameMainClass, roomDescriptionClass } from "@/components/games/room-styles";
+import { ShareButton } from "@/components/games/ShareButton";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import { TimerBar } from "@/components/games/TimerBar";
 import { chutaCategoryLabel, chutaDifficultyLabel, chutaQuestions, type ChutaQuestion } from "@/constants/chuta-questions";
@@ -140,7 +141,6 @@ export function ChutaGame() {
   const [draft, setDraft] = useState("");
   const [pick, setPick] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [copied, setCopied] = useState(false);
   const playerId = useRef(tabClientId());
   const channelRef = useRef<RealtimeChannel | null>(null);
   const syncRef = useRef<RoomSync | null>(null);
@@ -471,22 +471,6 @@ export function ChutaGame() {
 
   const joinUrl = room ? `${window.location.origin}${import.meta.env.BASE_URL}chuta?pin=${room}` : "";
 
-  const shareResult = async () => {
-    const [first] = computeStandings(totals);
-    const worst = nightWorst(stats);
-    const text = `Quase Lá: ${first ? `${nameOf(first.id)} ganhou com ${first.points} pts` : "partida encerrada"}${worst ? `. Pior chutador da noite: ${nameOf(worst)}` : ""}. Joga com a gente!`;
-    try {
-      if (navigator.share) await navigator.share({ title: "Quase Lá", text, url: joinUrl });
-      else {
-        await navigator.clipboard.writeText(`${text} ${joinUrl}`);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      /* compartilhamento cancelado */
-    }
-  };
-
   const joinListedRoom = (listedRoom: string) => {
     if (!profile.name.trim()) return;
     setRoom(listedRoom);
@@ -646,42 +630,14 @@ export function ChutaGame() {
 
   if (finished) {
     const ranking = computeStandings(totals);
-    const champions = ranking.filter((entry) => entry.rank === 1);
     const worst = nightWorst(stats);
-    const podium = ranking.filter((entry) => entry.rank <= 3).slice(0, 3);
-    // Pódio clássico: o 2º à esquerda, o 1º no meio e o 3º à direita.
-    const distinct = podium.length === 3 && new Set(podium.map((entry) => entry.rank)).size === 3;
-    const order = distinct ? [1, 0, 2] : podium.map((_, index) => index);
-    const heights = ["h-28", "h-20", "h-14"];
+    const shareText = `Quase Lá: ${ranking[0] ? `${nameOf(ranking[0].id)} ganhou com ${ranking[0].points} pts` : "partida encerrada"}${worst ? `. Pior chutador da noite: ${nameOf(worst)}` : ""}. Joga com a gente!`;
     return (
       <Shell>
         <main className={gameMainClass}>
           <GameHeader title="Quase Lá" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
           <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-6 text-center">
-            <GameIcon id="trofeu" size={72} />
-            <h2 className="font-game-pixel text-xl leading-snug">{champions.length === 1
-                ? `${nameOf(champions[0].id)} é o campeão!`
-                : champions.length > 1
-                  ? `Empate no topo: ${champions.map((entry) => nameOf(entry.id)).join(", ")}`
-                  : "Partida encerrada"}</h2>
-            <ol aria-label="Pódio" className="flex w-full items-end justify-center gap-2">
-              {order.map((index) => {
-                const entry = podium[index];
-                return (
-                  <li key={entry.id} className="flex w-[30%] flex-col items-center gap-1.5">
-                    <span className="text-3xl" aria-hidden="true">
-                      {avatarOf(entry.id)}
-                    </span>
-                    <span className="max-w-full truncate text-sm">{nameOf(entry.id)}</span>
-                    <span className="font-game-pixel text-xs text-[#fdcb6e]">{entry.points} pts</span>
-                    <div
-                      className={`grid w-full place-items-center rounded-t-md border-2 border-[#fdcb6e] bg-[#150d33] font-game-pixel text-2xl text-[#fdcb6e] ${heights[entry.rank - 1] ?? "h-12"}`}>
-                      {entry.rank}º
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            <FinalPodium entries={ranking.map((entry) => ({ id: entry.id, name: nameOf(entry.id), avatar: avatarOf(entry.id), points: entry.points }))} />
             {worst && (
               <div className="flex w-full items-center gap-3 rounded-md border-2 border-[#ff4552] bg-[#2a0f1c] p-3 text-left shadow-[0_0_16px_rgba(255,69,82,.45)]">
                 <img src={`${import.meta.env.BASE_URL}wolves/alert.gif`} alt="" width={64} className="shrink-0 [image-rendering:pixelated]" />
@@ -703,9 +659,7 @@ export function ChutaGame() {
                 <RotateCcw /> Jogar de novo
               </GameButton>
             )}
-            <GameButton variant="info" onClick={shareResult}>
-              {copied ? <Check /> : <Share2 />} {copied ? "Copiado!" : "Compartilhar resultado"}
-            </GameButton>
+            <ShareButton title="Quase Lá" text={shareText} url={joinUrl} />
           </BottomDock>
         </main>
       </Shell>
