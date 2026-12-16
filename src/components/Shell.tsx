@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { TabBar } from "./TabBar";
 import { games } from "@/constants/games";
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children, tabs = true }: { children: React.ReactNode; tabs?: boolean }) {
   const location = useLocation();
   const current = games.find((game) => location.pathname === `/${game.id}`);
 
@@ -15,7 +15,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         style={current ? ({ "--game-c": current.color } as React.CSSProperties) : undefined}>
         <div className="flex-1">{children}</div>
         {/* nas telas de jogo o topo é o `GameHeader` e a base é o `BottomDock` */}
-        {!current && <TabBar />}
+        {tabs && !current && <TabBar />}
       </div>
     </TooltipProvider>
   );

@@ -7,9 +7,8 @@ import { gameButtonVariants } from "@/components/games/GameButton";
 import { RoomPlayers, type RoomInfo } from "@/components/games/RoomPlayers";
 import { useGameStore } from "@/lib/store";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BottomSheet } from "@/components/BottomSheet";
 import { GameButton } from "@/components/games/GameButton";
-import { GameDialogFooter } from "@/components/games/GameDialogFooter";
 import { ProfileDialog } from "@/components/ProfileDialog";
 
 /** Saída da sala: o anfitrião encerra a sala para todos; os demais só saem. Sempre pede confirmação. */
@@ -64,31 +63,32 @@ export function GameHeader({ title, subtitle, onSettings, onReset, room, actions
       </header>
       <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       {leave && (
-        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <DialogContent className="w-[min(450px,calc(100%-32px))] rounded-[6px] border-2 border-[#4a34a8] bg-[#150d33] p-6 text-white shadow-[0_20px_70px_rgba(0,0,0,.4)] sm:max-w-[450px]">
-            <DialogHeader>
-              <DialogTitle className="font-game-pixel text-[20px] font-bold">{leave.host ? "Encerrar sala?" : "Sair da sala?"}</DialogTitle>
-              <DialogDescription className="my-3 mb-[25px] text-xs leading-[1.5] text-[#9b97b2]">
-                {leave.host
-                  ? "Você é o anfitrião: a sala será encerrada e todos os jogadores serão desconectados."
-                  : "Você deixa a partida e volta para a tela inicial do jogo."}
-              </DialogDescription>
-            </DialogHeader>
-            <GameDialogFooter>
-              <GameButton variant="special" onClick={() => setConfirmOpen(false)}>
-                Cancelar
-              </GameButton>
+        <BottomSheet
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title={leave.host ? "Encerrar sala?" : "Sair da sala?"}
+          description={
+            leave.host
+              ? "Você é o anfitrião: a sala será encerrada e todos os jogadores serão desconectados."
+              : "Você pode voltar com o mesmo PIN enquanto a sala existir."
+          }
+          footer={
+            <div className="flex flex-col gap-2.5">
               <GameButton
-                variant={leave.host ? "danger" : "game"}
+                variant={leave.host ? "danger" : "special"}
                 onClick={() => {
                   setConfirmOpen(false);
                   leave.onConfirm();
                 }}>
                 <LogOut /> {leave.host ? "Encerrar sala" : "Sair da sala"}
               </GameButton>
-            </GameDialogFooter>
-          </DialogContent>
-        </Dialog>
+              <GameButton variant="info" onClick={() => setConfirmOpen(false)}>
+                Continuar jogando
+              </GameButton>
+            </div>
+          }>
+          {null}
+        </BottomSheet>
       )}
     </TooltipProvider>
   );
