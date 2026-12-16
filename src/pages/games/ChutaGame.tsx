@@ -12,6 +12,7 @@ import { NeonSlider } from "@/components/NeonSlider";
 import { GameButton } from "@/components/games/GameButton";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { LedDigit } from "@/components/games/LedDigits";
+import { DoneChips } from "@/components/games/DoneChips";
 import { GameIcon } from "@/components/games/GameIcon";
 import { NumPad } from "@/components/games/NumPad";
 import { PartialPodium, type PodiumPlayer } from "@/components/games/PartialPodium";
@@ -776,19 +777,6 @@ export function ChutaGame() {
 
   const timer = roundConfig.timed && game.phase !== "reveal" && <TimerBar left={left} total={totalSeconds} />;
 
-  const statusChips = (done: (id: string) => boolean) => (
-    <ul aria-label="Quem já enviou" className="flex flex-wrap justify-center gap-2">
-      {Object.entries(players).map(([id, player]) => (
-        <li
-          key={id}
-          className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${done(id) ? "border-[#2ecc71] text-[#7dffb0]" : "border-[#4a34a8] text-[#9b97b2]"}`}>
-          {done(id) && <Check size={12} />}
-          {player.name}
-        </li>
-      ))}
-    </ul>
-  );
-
   const hostControl = (label: string, onClick: () => void) =>
     isHost && (
       <GameButton variant="info" onClick={onClick}>
@@ -839,7 +827,7 @@ export function ChutaGame() {
                 </output>
               )}
               {myGuess === undefined && timeUp && <small className="text-xs text-[#ffb3b8]">Acabou o tempo. Esse chute não vale.</small>}
-              {statusChips((id) => guesses[id] !== undefined)}
+              <DoneChips label="Quem já enviou" people={roster} done={(id) => guesses[id] !== undefined} />
             </section>
             <BottomDock>
               {myGuess === undefined ? (
@@ -885,7 +873,7 @@ export function ChutaGame() {
                   ))}
                 </div>
               )}
-              {statusChips((id) => votes[id] !== undefined)}
+              <DoneChips label="Quem já votou" people={roster} done={(id) => votes[id] !== undefined} />
             </section>
             {(candidates.length > 0 || isHost) && (
               <BottomDock>
