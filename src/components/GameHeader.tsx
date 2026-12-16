@@ -23,7 +23,7 @@ export function GameHeader({ title, subtitle, onSettings, onReset, room, actions
   return (
     <TooltipProvider>
       <header className="full-bleed sticky top-0 z-40 mb-4 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] w-full max-w-[1180px] items-center gap-2 px-4">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1180px] items-center gap-1.5 px-4 sm:gap-2">
           {leave ? (
             <IconButton label={leave.host ? "Encerrar sala" : "Sair da sala"} onClick={() => setConfirmOpen(true)}>
               <LogOut size={20} />
