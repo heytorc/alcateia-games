@@ -4,18 +4,17 @@ import { Ban, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ErrorPage } from "@/components/ErrorPage";
 import { GameButton } from "@/components/games/GameButton";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { LedSign } from "@/components/games/LedSign";
 import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import { tabooCards as bundledCards, type TabooCard } from "@/constants/taboo-cards";
 import { useOnline } from "@/hooks/useOnline";
@@ -31,6 +30,11 @@ import {
   roundOver,
   type TabooRound,
 } from "@/lib/proibidas-rules";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
+import { TimerBar } from "@/components/games/TimerBar";
 import { supabase } from "@/lib/realtime";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useGameStore } from "@/lib/store";
@@ -520,33 +524,38 @@ export function ProibidasGame() {
       </Shell>
     );
 
-  if (finished && game)
+  const formatHits = (hits: number) => `${hits} ${hits === 1 ? "acerto" : "acertos"}`;
+
+  if (finished && game) {
+    const most = Math.max(...podiumPlayers.map((player) => player.excessMs));
+    const champions = podiumPlayers.filter((player) => player.excessMs === most).map((player) => player.name);
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[35px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
-            <Trophy className="text-[#fdcb6e]" size={48} />
-            <Badge variant="outline">RESULTADO FINAL</Badge>
-            <h2 className="font-heading text-[30px] font-bold">Quem mais acertou</h2>
-            <PartialPodium
-              players={podiumPlayers}
-              previousOrder={null}
-              selfId={playerId.current}
-              higherIsBetter
-              format={(hits) => `${hits} ${hits === 1 ? "acerto" : "acertos"}`}
+        <main className={gameMainClass}>
+          <GameHeader title="Proibidas" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium
+              subtitle="Quem mais acertou"
+              entries={podiumPlayers.map(({ id, name, avatar, excessMs }) => ({ id, name, avatar, points: excessMs }))}
+              format={formatHits}
             />
-            {isHost && (
-              <GameActions>
-                <GameButton variant="game" onClick={backToLobby}>
-                  <RotateCcw /> Jogar novamente
-                </GameButton>
-              </GameActions>
-            )}
           </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Palavras proibidas"
+              text={`Palavras proibidas: ${champions.length === 1 ? `${champions[0]} foi quem mais acertou` : `empate entre ${champions.join(", ")}`}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}proibidas?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
+  }
 
   if (!game)
     return (
@@ -602,124 +611,107 @@ export function ProibidasGame() {
       </Shell>
     );
 
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3 text-center";
+
   // Fim da rodada: todos já descreveram. Pódio parcial, e o anfitrião segue.
   if (over)
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[600px] flex-col items-center gap-6">
-            <LedSign className="w-full max-w-[220px] text-center">
-              {round}/{roundCount}
-            </LedSign>
-            <h2 className="font-heading text-[26px] font-bold">Pódio parcial</h2>
+        <main className={gameMainClass}>
+          <GameHeader title="Proibidas" subtitle={`Rodada ${round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className={bodyClass}>
+            <h2 className="font-game-pixel text-xl">Pódio parcial</h2>
             <PartialPodium
               players={podiumPlayers}
               previousOrder={previousOrder}
               selfId={playerId.current}
               higherIsBetter
-              format={(hits) => `${hits} ${hits === 1 ? "acerto" : "acertos"}`}
+              format={formatHits}
             />
-            {isHost ? (
-              <GameActions>
-                {round < roundCount ? (
-                  <GameButton onClick={() => startRound(round + 1)}>
-                    <SkipForward /> Próxima rodada
-                  </GameButton>
-                ) : (
-                  <GameButton variant="warning" onClick={finishGame}>
-                    <Trophy /> Ver resultado
-                  </GameButton>
-                )}
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião seguir.</p>
-            )}
           </section>
+          <BottomDock>
+            {!isHost ? (
+              <DockNote>Aguarde o anfitrião seguir.</DockNote>
+            ) : round < roundCount ? (
+              <GameButton variant="game" onClick={() => startRound(round + 1)}>
+                <SkipForward /> Próxima rodada
+              </GameButton>
+            ) : (
+              <GameButton variant="warning" onClick={finishGame}>
+                <Trophy /> Ver resultado
+              </GameButton>
+            )}
+          </BottomDock>
         </main>
       </Shell>
     );
 
   const describerPerson = describer ? people[describer] : undefined;
+  const describerName = describerPerson?.name ?? "Jogador";
   const guessers = playerIds.filter((id) => id !== describer);
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Proibidas" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-6 py-6">
-          <div className="flex w-full items-end justify-between gap-4">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-              <span className="text-sm text-[#c9c4dd]">Rodada</span>
-              <LedSign className="w-full text-center">
-                {round}/{roundCount}
-              </LedSign>
-            </div>
-            {mode === "timed" && (
-              <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-                <span className="text-sm text-[#c9c4dd]">Tempo</span>
-                <LedSign className="w-full text-center" color={secondsLeft <= 5 ? "#ff4552" : "#00e5ff"} blinkEvery={secondsLeft <= 5 ? 1 : 4}>
-                  {secondsLeft}s
-                </LedSign>
-              </div>
-            )}
-          </div>
-
-          <p className="text-center text-sm text-[#c9c4dd]" aria-live="polite">
-            Vez {game.turn + 1}/{game.order.length}: {describerPerson?.avatar ?? "🐺"}{" "}
-            <strong>{isDescriber ? "você" : (describerPerson?.name ?? "jogador")}</strong>
-          </p>
+      <main className={gameMainClass}>
+        <GameHeader
+          title="Proibidas"
+          subtitle={`Rodada ${round} de ${roundCount}${isDescriber ? " · sua vez" : ""}`}
+          room={{ pin: room, players: roster }}
+          leave={leaveConfig}
+        />
+        <section className={`${bodyClass} flex-1`}>
+          <StatRow
+            stats={[
+              { label: "Rodada", value: `${round}/${roundCount}` },
+              { label: "Vez", value: `${game.turn + 1}/${game.order.length}` },
+            ]}
+          />
+          {mode === "timed" && <TimerBar left={secondsLeft} total={seconds} />}
 
           {isDescriber && card ? (
             <>
               <article
                 aria-live="polite"
-                className="neon-box flex w-full flex-col gap-6 rounded-md border border-[#4a34a8] bg-[#150d33] p-6 text-center [--neon-c:#ff9f43]">
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs tracking-[.12em] text-[#9b97b2] uppercase">Descreva</p>
-                  <h2 className="font-game-pixel text-[clamp(22px,7vw,40px)] leading-tight break-words text-white">
-                    {card.word}
-                  </h2>
-                </div>
-                <div className="flex flex-col gap-3">
-                  <p className="flex items-center justify-center gap-2 text-xs tracking-[.12em] text-[#ff8fab] uppercase">
-                    <Ban size={14} /> Não pode falar
-                  </p>
-                  <ul className="grid gap-2">
-                    {card.forbidden.map((word) => (
-                      <li key={word} className="rounded-sm bg-[#2a0f2a] px-3 py-1.5 font-game-pixel text-sm text-[#ffb3c7]">
-                        {word}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-              <div className="flex w-full flex-col gap-3">
-                <h3 className="text-center text-base font-bold text-[#c2b9d1]">Quem acertou?</h3>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {guessers.map((id) => (
-                    <GameButton key={id} variant="info" size="sm" className="min-w-0 truncate" onClick={() => resolve(id)}>
-                      {people[id]?.avatar} {people[id]?.name}
-                      {game.hits[id] ? <Badge className="ml-1 bg-[#0d0b1f] text-white">{game.hits[id]}</Badge> : null}
-                    </GameButton>
+                className="neon-box flex w-full flex-col gap-3 rounded-xl border border-[#4a34a8] bg-[#150d33] p-4 [--neon-c:#ff9f43]">
+                <p className="text-[11px] text-muted-foreground uppercase">Descreva</p>
+                <h2 className="font-game-pixel text-[clamp(22px,7vw,32px)] leading-tight break-words text-white">{card.word}</h2>
+                <p className="flex items-center justify-center gap-2 text-[11px] text-[#ff8fab] uppercase">
+                  <Ban size={13} /> Não pode falar
+                </p>
+                <ul className="grid gap-1.5">
+                  {card.forbidden.map((word) => (
+                    <li key={word} className="rounded-md border border-[#ff4552] bg-[#2a0f1c] px-2 py-1.5 font-game-pixel text-[13px] text-[#ffb3c7]">
+                      {word}
+                    </li>
                   ))}
-                </div>
+                </ul>
+              </article>
+              <h3 className="font-game-pixel text-[13px]">Quem acertou?</h3>
+              <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
+                {guessers.map((id) => (
+                  <GameButton key={id} variant="info" size="sm" className="min-w-0 truncate" onClick={() => resolve(id)}>
+                    {people[id]?.avatar} {people[id]?.name}
+                    {game.hits[id] ? <Badge className="ml-1 bg-[#0d0b1f] text-white">{game.hits[id]}</Badge> : null}
+                  </GameButton>
+                ))}
               </div>
-              <GameActions>
-                <GameButton variant="special" onClick={() => resolve(null)}>
-                  <SkipForward /> Ninguém acertou
-                </GameButton>
-              </GameActions>
             </>
           ) : (
-            <article
-              aria-live="polite"
-              className="neon-box flex w-full flex-col items-center gap-4 rounded-md border border-[#4a34a8] bg-[#150d33] p-8 text-center [--neon-c:#ff9f43]">
-              <span className="text-6xl leading-none">{describerPerson?.avatar ?? "🐺"}</span>
-              <h2 className="font-game-pixel text-xl text-white">{describerPerson?.name ?? "Jogador"} está descrevendo</h2>
-              <p className="text-sm text-[#c2b9d1]">Adivinhe a palavra! Quem descreve vai marcar quem acertou.</p>
-            </article>
+            <div aria-live="polite" className="flex w-full flex-1 flex-col items-center justify-center gap-4">
+              <span className="text-7xl leading-none">{describerPerson?.avatar ?? "🐺"}</span>
+              <h2 className="font-game-pixel text-lg">{describerName} está descrevendo</h2>
+              <p className="text-sm text-muted-foreground">Adivinhe a palavra em voz alta. Quem descreve marca quem acertou.</p>
+            </div>
           )}
         </section>
+        <BottomDock>
+          {isDescriber && card ? (
+            <GameButton variant="special" onClick={() => resolve(null)}>
+              <SkipForward /> Ninguém acertou
+            </GameButton>
+          ) : (
+            <DockNote>Aguarde {describerName} marcar.</DockNote>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );
