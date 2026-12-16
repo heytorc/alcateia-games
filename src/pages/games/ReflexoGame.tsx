@@ -1,6 +1,7 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { LogIn, Play, Plus, RotateCcw, SkipForward, Trophy } from "lucide-react";
+import { Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -14,12 +15,10 @@ import { classifyTap, drawWaitMs, MAX_REACTION_MS, type TapResult } from "@/lib/
 import { createRoomPin, formatStopwatch, tabClientId } from "@/lib/utils";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
-import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -94,7 +93,6 @@ export function ReflexoGame() {
   const [roundCount, setRoundCount] = useState(5);
   const [roundCountInput, setRoundCountInput] = useState("5");
   const [roundCountError, setRoundCountError] = useState<string>();
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -476,58 +474,19 @@ export function ReflexoGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Reflexo"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="reflexo"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="reflexo" size={57} />
-              <h2 className={roomHeadingClass}>Mais rápido que o lobo</h2>
-              <p className={roomDescriptionClass}>
-                O lobo encara o pote vazio. Quando o bife aparecer, toque na tela o mais rápido que puder. Tocar
-                antes do bife conta como largada falsa.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="reflexo"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="reflexo"
+            heading="Mais rápido que o lobo"
+            description="Quando o bife aparecer no pote, toque. Tocar antes conta como largada falsa."
+            tags={["1+ jogador", "Menor tempo vence"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}

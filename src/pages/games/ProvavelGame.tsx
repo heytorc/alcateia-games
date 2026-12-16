@@ -1,5 +1,6 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, LogIn, Play, Plus, RotateCcw, SkipForward, Trophy } from "lucide-react";
+import { Check, Eye, Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -12,13 +13,11 @@ import { addVotes, finalStandings, leaders, tallyVotes, type Person, type Tally,
 import { createRoomPin, drawUnique, tabClientId } from "@/lib/utils";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
-import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWords } from "@/hooks/useWords";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -82,7 +81,6 @@ export function ProvavelGame() {
   const [roundCount, setRoundCount] = useState(10);
   const [roundCountInput, setRoundCountInput] = useState("10");
   const [roundCountError, setRoundCountError] = useState<string>();
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -410,58 +408,19 @@ export function ProvavelGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Quem seria?"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="provavel"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="provavel" size={57} />
-              <h2 className={roomHeadingClass}>Quem da alcateia?</h2>
-              <p className={roomDescriptionClass}>
-                Aparece uma pergunta e cada um vota em quem da sala tem mais a ver com ela, inclusive em si mesmo.
-                Ninguém vê em quem os outros votaram; no fim, o placar mostra quem foi o mais votado.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="provavel"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="provavel"
+            heading="Quem da alcateia?"
+            description="Uma pergunta, um voto em alguém da sala. A revelação costuma render discussão."
+            tags={["2+ jogadores", "Sem certo ou errado"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}

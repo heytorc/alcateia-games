@@ -1,7 +1,8 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "@/components/games/GameIcon";
 
-import { Flag, RotateCcw, Plus, LogIn, Play } from "lucide-react";
+import { Flag, RotateCcw, Play } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 
@@ -30,7 +31,6 @@ import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWords } from "@/hooks/useWords";
 import { pickHint } from "@/lib/impostor-rules";
 import { RoomLobby } from "@/components/games/RoomLobby";
@@ -59,7 +59,6 @@ export function ImpostorGame() {
   const [hint, setHint] = useState("");
   const [roomClosed, setRoomClosed] = useState(false);
   const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   // id estável na aba: quem recarrega a página continua sendo o mesmo jogador (e o mesmo papel)
   const playerId = useRef(tabClientId());
   const roster: PlayerListItem[] = players.map((player) => ({
@@ -241,60 +240,23 @@ export function ImpostorGame() {
   return (
     <Shell>
       <main
-        className={`${!joined ? "w-full px-5 md:px-10" : gamePhase === "LOBBY" ? gameMainClass : roomPageClass} ${gamePhase === "PLAYING" && isImpostor ? "bg-[radial-gradient(circle_at_50%_40%,rgba(214,48,49,0.25),transparent_35rem)]" : ""}`}>
+        className={`${!joined || gamePhase === "LOBBY" ? gameMainClass : roomPageClass} ${gamePhase === "PLAYING" && isImpostor ? "bg-[radial-gradient(circle_at_50%_40%,rgba(214,48,49,0.25),transparent_35rem)]" : ""}`}>
         <GameHeader
           title="Impostor"
-          actions={
-            !joined &&
-            !isDesktop && (
-              <RoomDirectory
-                variant="drawer"
-                game="impostor"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )
-          }
           room={joined ? { pin: room, players: roster } : undefined}
           leave={joined ? { host: isHost, onConfirm: isHost ? closeRoom : leaveRoom } : undefined}
         />
         {!joined ? (
           <>
-            <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-              <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-                <GameIcon id="impostor" size={57} />
-                <h2 className={roomHeadingClass}>Entre numa sala</h2>
-                <p className={roomDescriptionClass}>Crie uma alcateia, convide os amigos e descubra quem está blefando.</p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-                <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={createRoom}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setIsJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-              </div>
-              {isDesktop && (
-                <RoomDirectory
-                  game="impostor"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )}
-            </section>
+            <RoomEntry
+              game="impostor"
+              heading="Quem não sabe a palavra?"
+              description="Todos recebem a mesma palavra, menos o impostor. Conversem, desconfiem e votem."
+              tags={["Melhor com 3+", "Blefe"]}
+              onCreate={createRoom}
+              onJoin={() => setIsJoinDialogOpen(true)}
+              onJoinListed={joinListedRoom}
+            />
             <JoinRoomDialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen} pin={room} onPinChange={setRoom} onConfirm={join} />
           </>
         ) : gamePhase === "LOBBY" ? (

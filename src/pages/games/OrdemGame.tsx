@@ -1,6 +1,7 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LogIn, Play, Plus, RotateCcw, SkipForward } from "lucide-react";
+import { Play, RotateCcw, SkipForward } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { celebrate, GameActions, GameHeader, Shell } from "@/components";
@@ -20,10 +21,9 @@ import {
 import { createRoomPin, tabClientId } from "@/lib/utils";
 import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { ErrorPage } from "@/components/ErrorPage";
@@ -62,7 +62,6 @@ function writeSavedGame(pin: string, game: OrdemState | null) {
 export function OrdemGame() {
   const navigate = useNavigate();
   const [room, setRoom] = useState("");
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [joined, setJoined] = useState(false);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [roomClosed, setRoomClosed] = useState(false);
@@ -294,59 +293,19 @@ export function OrdemGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Ordem"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="ordem"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="ordem" size={57} />
-              <h2 className={roomHeadingClass}>Em ordem, sem falar</h2>
-              <p className={roomDescriptionClass}>
-                Cooperativo: cada um recebe cartas de 1 a 100 e o grupo precisa jogar todas em ordem crescente, sem
-                conversar. Você só joga a sua carta mais baixa. Se alguém jogar enquanto outro tinha uma menor, o grupo
-                perde uma vida.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={createRoom}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="ordem"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="ordem"
+            heading="Em ordem, sem falar"
+            description="Joguem as cartas do menor para o maior número, só no olhar."
+            tags={["2+ jogadores", "3 vidas"]}
+            onCreate={createRoom}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <JoinRoomDialog
             open={joinDialogOpen}
             onOpenChange={setJoinDialogOpen}

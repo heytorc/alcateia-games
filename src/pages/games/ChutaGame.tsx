@@ -1,5 +1,6 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, LogIn, Play, Plus, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
+import { Check, Play, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { motion, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
@@ -9,7 +10,6 @@ import { ErrorPage } from "@/components/ErrorPage";
 import { NeonSlider } from "@/components/NeonSlider";
 import { Badge } from "@/components/ui/badge";
 import { GameButton } from "@/components/games/GameButton";
-import { GameIcon } from "@/components/games/GameIcon";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { LedDigit } from "@/components/games/LedDigits";
 import { LedSign } from "@/components/games/LedSign";
@@ -17,12 +17,11 @@ import { NumPad } from "@/components/games/NumPad";
 import { PartialPodium, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { RoomLobby } from "@/components/games/RoomLobby";
 import { chutaCategoryLabel, chutaDifficultyLabel, chutaQuestions, type ChutaQuestion } from "@/constants/chuta-questions";
 import { useChutaQuestions } from "@/hooks/useWords";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOnline } from "@/hooks/useOnline";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { playDrawSound, playFailSound, playSuccessHorn, playTickSound, playTuningSound } from "@/lib/audio";
@@ -115,7 +114,6 @@ const secondsLeft = (until: number, now: number) => Math.max(0, Math.ceil((until
 
 export function ChutaGame() {
   const navigate = useNavigate();
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const online = useOnline();
   const reduceMotion = useReducedMotion();
   const { profile, soundEnabled, setLastRoom } = useGameStore();
@@ -609,35 +607,19 @@ export function ChutaGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Quase Lá"
-            actions={
-              !isDesktop && (
-                <RoomDirectory variant="drawer" game="chuta" isHosting={false} hostName="" hostAvatar="" pin="" disabled={!profile.name.trim()} onJoin={joinListedRoom} />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="chuta" size={57} />
-              <h2 className={roomHeadingClass}>Quem chuta mais perto?</h2>
-              <p className={roomDescriptionClass}>
-                Aparece uma pergunta de conhecimentos gerais com resposta em número. Todo mundo chuta, depois a turma vota em quem chutou pior. Chute mais
-                perto vale 2 pontos; acertar o pior chutador vale 1.
-              </p>
-              {!profile.name && <p className="text-sm text-[#ffd0d0]">Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.</p>}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && <RoomDirectory game="chuta" isHosting={false} hostName="" hostAvatar="" pin="" disabled={!profile.name.trim()} onJoin={joinListedRoom} />}
-          </section>
+          <RoomEntry
+            game="chuta"
+            heading="Quem chuta mais perto?"
+            description="A pergunta pede um número. Todos chutam e depois votam em quem chutou pior."
+            tags={["3+ jogadores", "Chute mais perto: 2 pts", "Achou o pior: 1 pt"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}

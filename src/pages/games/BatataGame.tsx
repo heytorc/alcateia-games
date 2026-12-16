@@ -1,5 +1,6 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useRef, useState } from "react";
-import { LogIn, Play, Plus, RotateCcw, SkipForward, Smartphone, Trophy } from "lucide-react";
+import { Play, RotateCcw, SkipForward, Smartphone, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -29,12 +30,10 @@ import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { useShake } from "@/hooks/useShake";
 import { useWakeLock } from "@/hooks/useWakeLock";
-import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -70,7 +69,6 @@ export function BatataGame() {
   const [roundCountInput, setRoundCountInput] = useState(String(DEFAULT_ROUNDS));
   const [roundCountError, setRoundCountError] = useState<string>();
   const [passMode, setPassMode] = useState<PassMode>(DEFAULT_PASS_MODE);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -562,58 +560,19 @@ export function BatataGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Batata quente"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="batata"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="batata" size={57} />
-              <h2 className={roomHeadingClass}>Não fique com a bomba</h2>
-              <p className={roomDescriptionClass}>
-                A bomba explode em um momento que ninguém sabe. Quem estiver com ela agita o celular para passar a
-                batata a outro jogador da sala. Quem explode perde um ponto.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="batata"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="batata"
+            heading="Não fique com a bomba"
+            description="A bomba tem tempo escondido. Passe antes que ela exploda na sua mão."
+            tags={["2+ jogadores", "−1 por explosão"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}

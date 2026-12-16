@@ -1,5 +1,6 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, Hand, LogIn, Play, Plus, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
+import { Check, ChevronLeft, Hand, Play, Plus, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
@@ -29,10 +30,9 @@ import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -231,7 +231,6 @@ const statusText = (status: AnswerStatus, letter: string) => {
 
 export function StopGame() {
   const navigate = useNavigate();
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const online = useOnline();
   const { profile, setLastRoom } = useGameStore();
   const [room, setRoom] = useState("");
@@ -842,56 +841,19 @@ export function StopGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Stop"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="stop"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="stop" size={57} />
-              <h2 className={roomHeadingClass}>Uma letra, várias categorias</h2>
-              <p className={roomDescriptionClass}>
-                A cada rodada sai uma letra e todo mundo escreve uma palavra com ela em cada categoria. Quem preencher tudo
-                pode gritar STOP! No fim, a alcateia vota para anular as respostas que não valem.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.</p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="stop"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="stop"
+            heading="Uma letra, várias categorias"
+            description="Preencha tudo com a letra sorteada antes que alguém grite STOP!"
+            tags={["2+ jogadores", "Voto anula"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           {configSheet(
             createDialogOpen,
             () => setCreateDialogOpen(false),
@@ -951,7 +913,7 @@ export function StopGame() {
                 <Play /> Iniciar
               </GameButton>
             }
-            tags={[`${config.roundCount} rodadas`, `${config.seconds}s`, `${config.points} pontos`, `${config.categories.length} categorias`]}
+            tags={[`${config.roundCount} rodadas`, `${config.seconds}s`, `${config.points} ${config.points === 1 ? "ponto" : "pontos"}`, `${config.categories.length} categorias`]}
             hint={isHost && presentIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
             <p className="max-w-[420px] text-sm text-muted-foreground">{config.categories.join(" · ")}</p>
             <RoomDirectory

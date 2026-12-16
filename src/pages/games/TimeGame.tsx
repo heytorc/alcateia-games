@@ -1,6 +1,6 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GameIcon } from "@/components/games/GameIcon";
-import { Play, RotateCcw, SkipForward, Trophy, Plus, LogIn } from "lucide-react";
+import { Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -14,10 +14,9 @@ import { drawUniqueInteger, formatStopwatch, createRoomPin, tabClientId } from "
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { gameMainClass, roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass, roomDescriptionClass, roomPageClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -69,7 +68,6 @@ export function TimeGame() {
   const [room, setRoom] = useState("");
   const [roundCount, setRoundCount] = useState(5);
   const [maxTargetSeconds, setMaxTargetSeconds] = useState(10);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [roundCountInput, setRoundCountInput] = useState("5");
   const [maxTargetSecondsInput, setMaxTargetSecondsInput] = useState("10");
@@ -467,7 +465,6 @@ export function TimeGame() {
 
   const leaveConfig = { host: isHost, onConfirm: isHost ? closeRoom : leaveRoom };
 
-  const setupPageClass = "w-full px-5 md:px-10";
 
   const configForm = (
     <div className="flex flex-col gap-y-3 mb-4">
@@ -556,57 +553,19 @@ export function TimeGame() {
   if (!joined)
     return (
       <Shell>
-        <main className={setupPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Tempo certo"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="time"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="time" size={57} />
-              <h2 className={roomHeadingClass}>Chegue no tempo certo</h2>
-              <p className={roomDescriptionClass}>
-                Inicie o cronômetro no clique e pare o mais próximo possível do tempo sorteado.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="time"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="time"
+            heading="Chegue no tempo certo"
+            description="Pare o cronômetro o mais perto possível do alvo. Sem olhar para o relógio, se a sala quiser."
+            tags={["1+ jogador", "Menor erro vence"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}

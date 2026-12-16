@@ -1,11 +1,11 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { BottomDock } from "@/components/BottomDock";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "@/components/games/GameIcon";
-import { RotateCcw, Plus, LogIn, Play } from "lucide-react";
+import { RotateCcw, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { GameActions, GameDialogFooter, GameHeader, Shell, Switch } from "@/components";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/lib/realtime";
 import { useGameStore } from "@/lib/store";
@@ -262,7 +262,6 @@ export function CampoMinadoGame() {
     wasMyTurn.current = isMyTurn;
   }, [isMyTurn, soundEnabled]);
 
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const joinListedRoom = (listedRoom: string) => {
     setRoom(listedRoom);
     setJoined(true);
@@ -420,50 +419,24 @@ export function CampoMinadoGame() {
     );
   return (
     <Shell>
-      <main className={!joined ? "w-full px-5 md:px-10" : gamePhase === "LOBBY" ? gameMainClass : roomPageClass}>
+      <main className={!joined || gamePhase === "LOBBY" ? gameMainClass : roomPageClass}>
         <GameHeader
           title="Campo Minado"
-          actions={
-            !joined &&
-            !isDesktop && (
-              <RoomDirectory
-                variant="drawer"
-                game="campo-minado"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                onJoin={joinListedRoom}
-              />
-            )
-          }
           onSettings={joined && isHost && !match ? () => setIsSettingsDialogOpen(true) : undefined}
           room={joined ? { pin: room, players: roster } : undefined}
           leave={joined ? { host: isHost, onConfirm: isHost ? closeRoom : leaveRoom } : undefined}
         />
         {!joined ? (
           <>
-            <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-              <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-                <GameIcon id="campo-minado" size={57} />
-                <h2 className={roomHeadingClass}>Entre numa sala</h2>
-                <p className={roomDescriptionClass}>Crie uma alcateia e tente sobreviver ao campo minado.</p>
-                <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={createRoom}><Plus /> Criar sala</GameButton>
-                <GameButton variant="info" onClick={() => setIsJoinDialogOpen(true)}><LogIn /> Entrar na sala</GameButton>
-              </GameActions>
-              </div>
-              {isDesktop && (
-                <RoomDirectory
-                  game="campo-minado"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  onJoin={joinListedRoom}
-                />
-              )}
-            </section>
+            <RoomEntry
+              game="campo-minado"
+              heading="Onde você pisa?"
+              description="Cada um esconde bombas no campo. Na sua vez, abra uma casa e sobreviva."
+              tags={["Bombas escondidas", "Vidas"]}
+              onCreate={createRoom}
+              onJoin={() => setIsJoinDialogOpen(true)}
+              onJoinListed={joinListedRoom}
+            />
             <JoinRoomDialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen} pin={room} onPinChange={setRoom} onConfirm={join} />
           </>
         ) : gamePhase === "LOBBY" ? (
