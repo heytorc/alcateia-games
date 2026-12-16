@@ -28,7 +28,6 @@ import {
 import { createRoomPin, tabClientId } from "@/lib/utils";
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
-import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
@@ -185,11 +184,15 @@ function StopOverlay({
         animate={{ scale: 1, rotate: 0, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 14 }}
         className="drop-shadow-[0_0_40px_#e0243c]">
-        <GameIcon id="stop" size={260} className="max-w-[70vw] h-auto" />
+        <h2 id="stop-overlay-title">
+          <svg role="img" aria-label="STOP!" viewBox="0 0 220 220" className="h-auto w-[min(260px,70vw)]">
+            <polygon points="67,5 153,5 215,67 215,153 153,215 67,215 5,153 5,67" fill="#e0243c" stroke="#fff" strokeWidth={9} />
+            <text x={110} y={112} textAnchor="middle" dominantBaseline="central" fontSize={50} fill="#fff" className="font-game-pixel">
+              STOP!
+            </text>
+          </svg>
+        </h2>
       </motion.div>
-      <h2 id="stop-overlay-title" className="font-game-pixel text-[clamp(40px,12vw,72px)] leading-none text-white [text-shadow:0_0_14px_#e0243c,0_0_40px_#e0243c]">
-        STOP!
-      </h2>
       <p id="stop-overlay-reason" className="font-game-pixel text-base text-[#ffd0d0]">
         {stopper ? `${stopper.avatar} ${stopper.name} parou a rodada` : "Tempo esgotado!"}
       </p>

@@ -20,8 +20,8 @@ function norm(v) {
   return v.map((x) => x / l)
 }
 
-function grid() {
-  return Array.from({ length: N }, () => Array(N).fill(null))
+function grid(n = N) {
+  return Array.from({ length: n }, () => Array(n).fill(null))
 }
 
 /** Disco com luz calculada: cada px recebe o tom da faixa `ramp` pelo seu normal de esfera. */
@@ -65,7 +65,7 @@ function outline(g, color, skip = new Set()) {
 function toSvg(g) {
   const rects = []
   g.forEach((row, y) => {
-    for (let x = 0; x < N; ) {
+    for (let x = 0; x < g.length; ) {
       const c = row[x]
       let w = 1
       while (c && row[x + w] === c) w++
@@ -75,7 +75,7 @@ function toSvg(g) {
   })
   // pad: margem vazia em volta (px da grade), para ícones que ocupam os 16 px inteiros
   const p = g.pad ?? 0
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${N + 2 * p} ${N + 2 * p}" width="128" height="128" shape-rendering="crispEdges">${rects.join('')}</svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${g.length + 2 * p} ${g.length + 2 * p}" width="128" height="128" shape-rendering="crispEdges">${rects.join('')}</svg>\n`
 }
 
 const { night, pink, cyan, gold, violet, green, orange, red, blue, fur } = PAL
@@ -388,42 +388,37 @@ const ICONS = {
     return g
   },
   /**
-   * Stop: placa octogonal vermelha com STOP numa linha só e a haste. Para caber em 16 px, a placa ocupa a largura toda
-   * e a borda escura é a própria borda dela (não há espaço para contorno por fora); entre T e O não há espaço, porque
-   * o topo do O é recuado e as letras não se tocam.
+   * Stop: placa octogonal vermelha de borda branca, STOP numa linha só e a haste. Usa grade 25×25, maior que a dos
+   * outros ícones: em 16 px as quatro letras encostavam na borda. Placa 23×23, letras 3×7 com 4 px de folga de cada lado.
    */
   stop() {
-    const g = grid()
-    const sign = [
-      '....########....',
-      '...##########...',
-      '..############..',
-      '.##############.',
-      '################',
-      '################',
-      '################',
-      '################',
-      '################',
-      '################',
-      '.##############.',
-      '..############..',
-      '...##########...',
-      '....########....',
-    ]
-    lit(g, sign, [red[1], red[2], red[2], red[3], red[4]], 0, 0)
-    sign.forEach((row, y) =>
-      [...row].forEach((c, x) => {
-        if (c !== '#') return
-        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => sign[y + b]?.[x + a] !== '#')
-        if (edge) g[y][x] = red[0]
-      }),
-    )
-    put(g, FONT.S, { '#': '#ffffff' }, 1, 5)
-    put(g, FONT.T, { '#': '#ffffff' }, 5, 5)
-    put(g, FONT.O, { '#': '#ffffff' }, 8, 5)
-    put(g, FONT.P, { '#': '#ffffff' }, 12, 5)
-    put(g, ['pp', 'pp'], { p: fur[3] }, 7, 14)
-    g.pad = 1.5 // a placa encosta nas bordas da grade: margem em volta, como os outros ícones
+    const g = grid(25)
+    const W = 23
+    const inside = (x, y) => {
+      const cut = Math.max(6 - y, 6 - (W - 1 - y), 0)
+      return y >= 0 && y < W && x >= cut && x <= W - 1 - cut
+    }
+    const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+    const ramp = [red[1], red[2], red[2], red[3], red[4]]
+    for (let y = 0; y < W; y++)
+      for (let x = 0; x < W; x++) {
+        if (!inside(x, y)) continue
+        const dx = (x + 0.5 - W / 2) / (W / 2 + 0.4)
+        const dy = (y + 0.5 - W / 2) / (W / 2 + 0.4)
+        const d2 = Math.min(0.92, dx * dx + dy * dy)
+        const l = Math.max(0, dx * LIGHT[0] + dy * LIGHT[1] + Math.sqrt(1 - d2) * LIGHT[2])
+        const edge = around.some(([a, b]) => !inside(x + a, y + b))
+        g[y][x + 1] = edge ? '#ffffff' : ramp[Math.min(ramp.length - 1, Math.floor(l * ramp.length))]
+      }
+    const tall = {
+      S: ['.##', '#..', '#..', '.#.', '..#', '..#', '##.'],
+      T: ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '.#.'],
+      O: ['.#.', '#.#', '#.#', '#.#', '#.#', '#.#', '.#.'],
+      P: ['##.', '#.#', '#.#', '##.', '#..', '#..', '#..'],
+    }
+    ;[...'STOP'].forEach((ch, k) => put(g, tall[ch], { '#': '#ffffff' }, 5 + k * 4, 8))
+    put(g, ['ppp', 'ppp'], { p: fur[3] }, 11, 23)
+    g.pad = 2
     return g
   },
 
