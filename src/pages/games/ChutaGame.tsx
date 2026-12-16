@@ -1,29 +1,30 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, LogIn, Play, Plus, RotateCcw, Share2, SkipForward, Square, Trophy } from "lucide-react";
+import { Check, Play, RotateCcw, SkipForward, Square, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { motion, useReducedMotion } from "motion/react";
-import { QRCodeSVG } from "qrcode.react";
 import { useNavigate } from "react-router-dom";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, SettingRow, Shell, Switch } from "@/components";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { celebrate, GameDialogFooter, GameHeader, SettingRow, Shell, Switch } from "@/components";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ErrorPage } from "@/components/ErrorPage";
 import { NeonSlider } from "@/components/NeonSlider";
-import { Badge } from "@/components/ui/badge";
 import { GameButton } from "@/components/games/GameButton";
-import { GameIcon } from "@/components/games/GameIcon";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
 import { LedDigit } from "@/components/games/LedDigits";
-import { LedSign } from "@/components/games/LedSign";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
 import { NumPad } from "@/components/games/NumPad";
 import { PartialPodium, type PodiumPlayer } from "@/components/games/PartialPodium";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { gameMainClass, roomDescriptionClass } from "@/components/games/room-styles";
+import { ShareButton } from "@/components/games/ShareButton";
+import { RoomLobby } from "@/components/games/RoomLobby";
+import { TimerBar } from "@/components/games/TimerBar";
 import { chutaCategoryLabel, chutaDifficultyLabel, chutaQuestions, type ChutaQuestion } from "@/constants/chuta-questions";
 import { useChutaQuestions } from "@/hooks/useWords";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOnline } from "@/hooks/useOnline";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { playDrawSound, playFailSound, playSuccessHorn, playTickSound, playTuningSound } from "@/lib/audio";
@@ -116,7 +117,6 @@ const secondsLeft = (until: number, now: number) => Math.max(0, Math.ceil((until
 
 export function ChutaGame() {
   const navigate = useNavigate();
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const online = useOnline();
   const reduceMotion = useReducedMotion();
   const { profile, soundEnabled, setLastRoom } = useGameStore();
@@ -141,7 +141,6 @@ export function ChutaGame() {
   const [draft, setDraft] = useState("");
   const [pick, setPick] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [copied, setCopied] = useState(false);
   const playerId = useRef(tabClientId());
   const channelRef = useRef<RealtimeChannel | null>(null);
   const syncRef = useRef<RoomSync | null>(null);
@@ -169,6 +168,8 @@ export function ChutaGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    // na revelação, o placar anterior: o novo só aparece depois dos dígitos
+    status: game ? `${(game.phase === "reveal" ? game.startTotals : totals)[id] ?? 0} pts` : undefined,
   }));
   const people = useMemo(() => ({ ...known, ...players }), [known, players]);
   const presentIds = Object.keys(players);
@@ -472,32 +473,6 @@ export function ChutaGame() {
 
   const joinUrl = room ? `${window.location.origin}${import.meta.env.BASE_URL}chuta?pin=${room}` : "";
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(joinUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* sem permissão da área de transferência: o link continua no QR */
-    }
-  };
-
-  const shareResult = async () => {
-    const [first] = computeStandings(totals);
-    const worst = nightWorst(stats);
-    const text = `Quase Lá: ${first ? `${nameOf(first.id)} ganhou com ${first.points} pts` : "partida encerrada"}${worst ? `. Pior chutador da noite: ${nameOf(worst)}` : ""}. Joga com a gente!`;
-    try {
-      if (navigator.share) await navigator.share({ title: "Quase Lá", text, url: joinUrl });
-      else {
-        await navigator.clipboard.writeText(`${text} ${joinUrl}`);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      /* compartilhamento cancelado */
-    }
-  };
-
   const joinListedRoom = (listedRoom: string) => {
     if (!profile.name.trim()) return;
     setRoom(listedRoom);
@@ -620,35 +595,19 @@ export function ChutaGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Quase Lá"
-            actions={
-              !isDesktop && (
-                <RoomDirectory variant="drawer" game="chuta" isHosting={false} hostName="" hostAvatar="" pin="" disabled={!profile.name.trim()} onJoin={joinListedRoom} />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="chuta" size={57} />
-              <h2 className={roomHeadingClass}>Quem chuta mais perto?</h2>
-              <p className={roomDescriptionClass}>
-                Aparece uma pergunta de conhecimentos gerais com resposta em número. Todo mundo chuta, depois a turma vota em quem chutou pior. Chute mais
-                perto vale 2 pontos; acertar o pior chutador vale 1.
-              </p>
-              {!profile.name && <p className="text-sm text-[#ffd0d0]">Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.</p>}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && <RoomDirectory game="chuta" isHosting={false} hostName="" hostAvatar="" pin="" disabled={!profile.name.trim()} onJoin={joinListedRoom} />}
-          </section>
+          <RoomEntry
+            game="chuta"
+            heading="Quem chuta mais perto?"
+            description="A pergunta pede um número. Todos chutam e depois votam em quem chutou pior."
+            tags={["3+ jogadores", "Chute mais perto: 2 pts", "Achou o pior: 1 pt"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}
@@ -673,43 +632,14 @@ export function ChutaGame() {
 
   if (finished) {
     const ranking = computeStandings(totals);
-    const champions = ranking.filter((entry) => entry.rank === 1);
     const worst = nightWorst(stats);
-    const podium = ranking.filter((entry) => entry.rank <= 3).slice(0, 3);
-    // Pódio clássico: o 2º à esquerda, o 1º no meio e o 3º à direita.
-    const distinct = podium.length === 3 && new Set(podium.map((entry) => entry.rank)).size === 3;
-    const order = distinct ? [1, 0, 2] : podium.map((_, index) => index);
-    const heights = ["h-28", "h-20", "h-14"];
+    const shareText = `Quase Lá: ${ranking[0] ? `${nameOf(ranking[0].id)} ganhou com ${ranking[0].points} pts` : "partida encerrada"}${worst ? `. Pior chutador da noite: ${nameOf(worst)}` : ""}. Joga com a gente!`;
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Quase Lá" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[30px] flex w-full max-w-[600px] flex-col items-center gap-6 text-center">
-            <Trophy className="text-[#fdcb6e]" size={48} aria-hidden="true" />
-            <Badge variant="outline">FIM DE JOGO</Badge>
-            <h2 className="font-heading text-[30px] font-bold">{champions.length === 1
-                ? `${nameOf(champions[0].id)} é o campeão!`
-                : champions.length > 1
-                  ? `Empate no topo: ${champions.map((entry) => nameOf(entry.id)).join(", ")}`
-                  : "Partida encerrada"}</h2>
-            <ol aria-label="Pódio" className="flex w-full items-end justify-center gap-2">
-              {order.map((index) => {
-                const entry = podium[index];
-                return (
-                  <li key={entry.id} className="flex w-[30%] flex-col items-center gap-1.5">
-                    <span className="text-3xl" aria-hidden="true">
-                      {avatarOf(entry.id)}
-                    </span>
-                    <span className="max-w-full truncate text-sm">{nameOf(entry.id)}</span>
-                    <span className="font-game-pixel text-xs text-[#fdcb6e]">{entry.points} pts</span>
-                    <div
-                      className={`grid w-full place-items-center rounded-t-md border-2 border-[#fdcb6e] bg-[#150d33] font-game-pixel text-2xl text-[#fdcb6e] ${heights[entry.rank - 1] ?? "h-12"}`}>
-                      {entry.rank}º
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+        <main className={gameMainClass}>
+          <GameHeader title="Quase Lá" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-6 text-center">
+            <FinalPodium entries={ranking.map((entry) => ({ id: entry.id, name: nameOf(entry.id), avatar: avatarOf(entry.id), points: entry.points }))} />
             {worst && (
               <div className="flex w-full items-center gap-3 rounded-md border-2 border-[#ff4552] bg-[#2a0f1c] p-3 text-left shadow-[0_0_16px_rgba(255,69,82,.45)]">
                 <img src={`${import.meta.env.BASE_URL}wolves/alert.gif`} alt="" width={64} className="shrink-0 [image-rendering:pixelated]" />
@@ -724,17 +654,15 @@ export function ChutaGame() {
                 </div>
               </div>
             )}
-            <GameActions>
-              {isHost && (
-                <GameButton variant="game" onClick={backToLobby}>
-                  <RotateCcw /> Jogar de novo
-                </GameButton>
-              )}
-              <GameButton variant="info" onClick={shareResult}>
-                {copied ? <Check /> : <Share2 />} {copied ? "Copiado!" : "Compartilhar resultado"}
-              </GameButton>
-            </GameActions>
           </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton title="Quase Lá" text={shareText} url={joinUrl} />
+          </BottomDock>
         </main>
       </Shell>
     );
@@ -745,37 +673,20 @@ export function ChutaGame() {
     const timeText = config.timed ? `${config.seconds} s por chute` : "sem limite de tempo";
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader title="Quase Lá" room={{ pin: room, players: roster }} onSettings={isHost ? openSettings : undefined} leave={leaveConfig} />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <div className="flex w-full max-w-[420px] items-center gap-4 rounded-md border-2 border-[#4a34a8] bg-[#150d33] p-4 text-left">
-              <div className="rounded-md bg-white p-2">
-                <QRCodeSVG value={joinUrl} size={104} role="img" aria-label="QR code para entrar na sala" />
-              </div>
-              <div className="flex min-w-0 flex-col gap-2">
-                <span className="text-xs text-[#9b97b2]">Leia o QR ou use o PIN {room} para entrar.</span>
-                <GameButton size="sm" variant="special" onClick={copyLink}>
-                  {copied ? <Check /> : <Copy />} {copied ? "Copiado!" : "Copiar link"}
-                </GameButton>
-              </div>
-            </div>
-            <ul aria-label="Configurações da sala" className="flex flex-wrap justify-center gap-2 text-xs">
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">{config.rounds} rodadas</li>
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">{timeText}</li>
-              <li className="rounded-full border border-[#4a34a8] px-3 py-1.5">≈ {estimateMinutes(config)} min</li>
-            </ul>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={presentIds.length < 3} onClick={() => startRound(1)}>
-                  <Play /> Começar jogo
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião começar o jogo.</p>
-            )}
-            {isHost && presentIds.length < 3 && <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 3 jogadores na sala.</small>}
+          <RoomLobby
+            game="chuta"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={presentIds.length < 3} onClick={() => startRound(1)}>
+                <Play /> Começar jogo
+              </GameButton>
+            }
+            tags={[`${config.rounds} rodadas`, timeText, `≈ ${estimateMinutes(config)} min`]}
+            hint={isHost && presentIds.length < 3 && "É preciso pelo menos 3 jogadores na sala."}>
             <RoomDirectory
               game="chuta"
               isHosting={isHost}
@@ -786,7 +697,7 @@ export function ChutaGame() {
               rounds={config.rounds}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}
@@ -820,69 +731,41 @@ export function ChutaGame() {
   const lastRound = game.round >= roundConfig.rounds;
   const candidates = candidatesFor(playerId.current, guesses);
 
-  const timer = roundConfig.timed && game.phase !== "reveal" && (
-    <div className="flex w-full items-center gap-3">
-      <LedSign color={left <= 5 ? "#ff3b3b" : "#00cec9"} className="min-w-[88px] text-center">
-        {left}s
-      </LedSign>
-      <div
-        role="progressbar"
-        aria-label="Tempo restante"
-        aria-valuemin={0}
-        aria-valuemax={totalSeconds}
-        aria-valuenow={left}
-        className="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-[#00cec9]">
-        <div className="h-full bg-[#00cec9] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, (left / totalSeconds) * 100)}%` }} />
-      </div>
-    </div>
-  );
-
-  const statusChips = (done: (id: string) => boolean) => (
-    <ul aria-label="Quem já enviou" className="flex flex-wrap justify-center gap-2">
-      {Object.entries(players).map(([id, player]) => (
-        <li
-          key={id}
-          className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${done(id) ? "border-[#2ecc71] text-[#7dffb0]" : "border-[#4a34a8] text-[#9b97b2]"}`}>
-          {done(id) && <Check size={12} />}
-          {player.name}
-        </li>
-      ))}
-    </ul>
-  );
-
-  const questionCard = (
-    <article aria-live="polite" className="neon-box flex w-full flex-col gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] p-5 text-center [--neon-c:#f5a623]">
-      <div className="flex flex-wrap justify-center gap-2">
-        <Badge variant="outline">{chutaCategoryLabel[question.category]}</Badge>
-        <Badge variant="outline">{chutaDifficultyLabel[question.difficulty]}</Badge>
-      </div>
-      <h2 className="font-game-pixel text-[clamp(17px,5vw,26px)] leading-snug text-white">{question.text}</h2>
-      <span className="mx-auto w-fit rounded-md bg-[#ffe14a] px-3 py-1 text-sm text-[#0a0618]">resposta em {question.unit}</span>
-    </article>
-  );
+  const timer = roundConfig.timed && game.phase !== "reveal" && <TimerBar left={left} total={totalSeconds} />;
 
   const hostControl = (label: string, onClick: () => void) =>
     isHost && (
-      <GameActions>
-        <GameButton variant="info" onClick={onClick}>
-          <Square /> {label}
-        </GameButton>
-      </GameActions>
+      <GameButton variant="info" onClick={onClick}>
+        <Square /> {label}
+      </GameButton>
     );
+
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5";
+  const header = (
+    <GameHeader
+      title="Quase Lá"
+      subtitle={`Rodada ${game.round} de ${roundConfig.rounds}${game.phase === "vote" ? " · votação" : game.phase === "reveal" ? " · resposta" : ""}`}
+      room={{ pin: room, players: roster }}
+      leave={leaveConfig}
+    />
+  );
 
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Quase Lá" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[20px] mb-[60px] flex w-full max-w-[520px] flex-col items-center gap-5">
-          <LedSign className="w-full max-w-[220px] text-center">
-            {game.round}/{roundConfig.rounds}
-          </LedSign>
+      <main className={gameMainClass}>
+        {header}
 
-          {game.phase === "guess" && (
-            <>
-              {questionCard}
+        {game.phase === "guess" && (
+          <>
+            <section className={bodyClass}>
               {timer}
+              <article aria-live="polite" className="neon-box flex w-full flex-col gap-2.5 rounded-md border border-[#f5a623] bg-[#150d33] p-4 text-center [--neon-c:#f5a623]">
+                <span className="text-[11px] text-[#b9a9e6]">
+                  {chutaCategoryLabel[question.category]} · {chutaDifficultyLabel[question.difficulty]}
+                </span>
+                <h2 className="font-game-pixel text-[clamp(17px,4.5vw,22px)] leading-snug text-white">{question.text}</h2>
+                <span className="mx-auto w-fit rounded-md bg-[#ffe14a] px-2.5 py-1 text-xs text-[#0a0618]">resposta em {question.unit}</span>
+              </article>
               {myGuess !== undefined ? (
                 <div className="flex w-full flex-col items-center gap-2 rounded-md border-2 border-[#2ecc71] bg-[#0a0618] p-4 shadow-[0_0_14px_rgba(46,204,113,.45)]">
                   <span className="text-xs text-[#9bf0bd]">Chute travado</span>
@@ -892,38 +775,41 @@ export function ChutaGame() {
                   <small className="text-xs text-[#9b97b2]">Agora é só rezar.</small>
                 </div>
               ) : (
-                <>
-                  <output
-                    aria-live="polite"
-                    className="flex min-h-20 w-full items-center justify-end gap-2 rounded-md border-2 border-[#a6f7ff] bg-[#0a0618] px-5 font-game-pixel text-4xl text-white shadow-[inset_0_0_12px_rgba(20,228,245,.35)]">
-                    {draft ? formatNumber(Number(draft), question.unit) : <span className="text-[#4a34a8]">0</span>}
-                    <span className="text-lg text-[#b9a9e6]">{question.unit}</span>
-                  </output>
-                  <NumPad
-                    disabled={timeUp}
-                    canSubmit={draft !== ""}
-                    onDigit={(digit) => setDraft((current) => sanitizeGuess(current + digit))}
-                    onBackspace={() => setDraft((current) => current.slice(0, -1))}
-                    onSubmit={sendGuess}
-                  />
-                  {timeUp && <small className="text-xs text-[#ffb3b8]">Acabou o tempo. Esse chute não vale.</small>}
-                </>
+                <output
+                  aria-live="polite"
+                  className="flex min-h-[76px] w-full items-center justify-end gap-2 rounded-md border-2 border-[#a6f7ff] bg-[#0a0618] px-5 font-game-pixel text-4xl text-white shadow-[inset_0_0_12px_rgba(20,228,245,.35)]">
+                  {draft ? formatNumber(Number(draft), question.unit) : <span className="text-[#4a34a8]">0</span>}
+                  <span className="text-lg text-[#b9a9e6]">{question.unit}</span>
+                </output>
               )}
-              {statusChips((id) => guesses[id] !== undefined)}
-              {hostControl(`Encerrar rodada (${guessCount}/${presentIds.length})`, () => void closeGuess())}
-            </>
-          )}
+              {myGuess === undefined && timeUp && <small className="text-xs text-[#ffb3b8]">Acabou o tempo. Esse chute não vale.</small>}
+              <DoneChips label="Quem já enviou" people={roster} done={(id) => guesses[id] !== undefined} />
+            </section>
+            <BottomDock>
+              {myGuess === undefined ? (
+                <NumPad
+                  disabled={timeUp}
+                  canSubmit={draft !== ""}
+                  onDigit={(digit) => setDraft((current) => sanitizeGuess(current + digit))}
+                  onBackspace={() => setDraft((current) => current.slice(0, -1))}
+                  onSubmit={sendGuess}
+                />
+              ) : (
+                hostControl(`Encerrar rodada (${guessCount}/${presentIds.length})`, () => void closeGuess()) || <DockNote>Aguardando os outros chutes…</DockNote>
+              )}
+            </BottomDock>
+          </>
+        )}
 
-          {game.phase === "vote" && (
-            <>
-              <article className="w-full rounded-md border border-[#4a34a8] bg-[#150d33] p-4 text-center">
-                <p className="font-game-pixel text-sm leading-snug text-[#b9a9e6]">{question.text}</p>
-              </article>
-              <div className="flex flex-col gap-1.5 text-center">
-                <h2 className="font-game-pixel text-2xl text-[#ffe14a] [text-shadow:0_0_10px_#ffe14a]">Quem chutou pior?</h2>
-                <p className="text-sm text-[#c2b9d1]">Só pelo apelido: os chutes aparecem na revelação. Acertou o pior? +1 ponto.</p>
-              </div>
+        {game.phase === "vote" && (
+          <>
+            <section className={bodyClass}>
               {timer}
+              <p className="text-center text-[13px] text-[#b9a9e6]">{question.text}</p>
+              <div className="flex flex-col gap-1.5 text-center">
+                <h2 className="font-game-pixel text-[22px] text-[#ffe14a] [text-shadow:0_0_10px_#ffe14a]">Quem chutou pior?</h2>
+                <p className="text-[13px] text-[#c2b9d1]">Só pelo apelido: os chutes aparecem na revelação. Acertou o pior? +1 ponto.</p>
+              </div>
               {candidates.length === 0 ? (
                 <p className={roomDescriptionClass}>Só você chutou. Aguarde a revelação.</p>
               ) : (
@@ -941,51 +827,55 @@ export function ChutaGame() {
                       {myVote === id && <Check className="ml-auto" />}
                     </GameButton>
                   ))}
-                  <GameButton variant="game" disabled={!pick || pick === myVote || timeUp} onClick={sendVote}>
-                    {myVote ? "Trocar voto" : "Confirmar voto"}
-                  </GameButton>
                 </div>
               )}
-              {statusChips((id) => votes[id] !== undefined)}
-              {hostControl(`Encerrar votação (${voteCount}/${presentIds.length})`, () => void doReveal())}
-            </>
-          )}
+              <DoneChips label="Quem já votou" people={roster} done={(id) => votes[id] !== undefined} />
+            </section>
+            {(candidates.length > 0 || isHost) && (
+              <BottomDock>
+                {candidates.length > 0 && (
+                  <GameButton variant="game" disabled={!pick || pick === myVote || timeUp} onClick={sendVote}>
+                    <Check /> {myVote ? "Trocar voto" : "Confirmar voto"}
+                  </GameButton>
+                )}
+                {hostControl(`Encerrar votação (${voteCount}/${presentIds.length})`, () => void doReveal())}
+              </BottomDock>
+            )}
+          </>
+        )}
 
-          {game.phase === "reveal" && (
-            <Reveal
-              key={game.round}
-              game={game}
-              question={question}
-              guesses={guesses}
-              votes={votes}
-              gains={gains}
-              totals={totals}
-              selfId={playerId.current}
-              nameOf={nameOf}
-              avatarOf={avatarOf}
-              players={players}
-              reduceMotion={Boolean(reduceMotion)}
-              soundEnabled={soundEnabled}
-              footer={
-                isHost ? (
-                  <GameActions>
-                    {lastRound ? (
-                      <GameButton variant="warning" onClick={finishGame}>
-                        <Trophy /> Ver resultado
-                      </GameButton>
-                    ) : (
-                      <GameButton onClick={() => startRound(game.round + 1)}>
-                        <SkipForward /> Próxima rodada
-                      </GameButton>
-                    )}
-                  </GameActions>
+        {game.phase === "reveal" && (
+          <Reveal
+            key={game.round}
+            game={game}
+            question={question}
+            guesses={guesses}
+            votes={votes}
+            gains={gains}
+            totals={totals}
+            selfId={playerId.current}
+            nameOf={nameOf}
+            avatarOf={avatarOf}
+            players={players}
+            reduceMotion={Boolean(reduceMotion)}
+            soundEnabled={soundEnabled}
+            footer={
+              isHost ? (
+                lastRound ? (
+                  <GameButton variant="warning" onClick={finishGame}>
+                    <Trophy /> Ver resultado
+                  </GameButton>
                 ) : (
-                  <p className={roomDescriptionClass}>Aguarde o anfitrião seguir.</p>
+                  <GameButton onClick={() => startRound(game.round + 1)}>
+                    <SkipForward /> Próxima rodada
+                  </GameButton>
                 )
-              }
-            />
-          )}
-        </section>
+              ) : (
+                <DockNote>Aguarde o anfitrião seguir.</DockNote>
+              )
+            }
+          />
+        )}
       </main>
     </Shell>
   );
@@ -1040,7 +930,8 @@ function Reveal({ game, question, guesses, votes, gains, totals, selfId, nameOf,
     .map((player) => player.id);
 
   return (
-    <div className="flex w-full flex-col items-center gap-5">
+    <>
+    <div className="mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5">
       <div className="neon-box flex w-full flex-col items-center gap-3 rounded-md border border-[#4a34a8] bg-[#150d33] p-4 [--neon-c:#ffe14a]">
         <span className="font-game-pixel text-sm text-[#14e4f5]">{done ? "A resposta é" : "A resposta é…"}</span>
         <div role="img" aria-label={done ? `${formatNumber(question.answer, question.unit)} ${question.unit}` : "Revelando a resposta"} className="flex h-20 items-center justify-center gap-1.5">
@@ -1121,9 +1012,10 @@ function Reveal({ game, question, guesses, votes, gains, totals, selfId, nameOf,
             <h3 className="text-center text-base font-bold text-[#c2b9d1]">Placar</h3>
             <PartialPodium players={podiumPlayers} previousOrder={previousOrder} selfId={selfId} higherIsBetter format={(value) => `${value} pts`} />
           </div>
-          {footer}
         </>
       )}
     </div>
+    {done && <BottomDock>{footer}</BottomDock>}
+    </>
   );
 }

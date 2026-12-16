@@ -16,3 +16,9 @@ export function pickHint(word: string, random: () => number = Math.random): stri
   }
   return null;
 }
+
+/** O grupo pega o impostor com o voto de mais da metade dos outros jogadores presentes. */
+export function impostorCaught(votes: Record<string, string>, impostorId: string, presentIds: string[]): boolean {
+  const others = presentIds.filter((id) => id !== impostorId);
+  return others.filter((id) => votes[id] === impostorId).length * 2 > others.length;
+}

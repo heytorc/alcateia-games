@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Silkscreen:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Monoton&family=Share+Tech+Mono&family=Silkscreen:wght@400;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -1880,14 +1880,17 @@ select,
 .switch.is-on { box-shadow: 0 0 10px #2ecc71; }
 .modal-backdrop { background: rgba(5, 3, 14, .82); }
 
+/* faixas de borda a borda (barra do topo e rodapé) dentro de um `main` centralizado */
+.full-bleed { width: 100vw; margin-inline: calc(50% - 50vw); }
+
 /* WolfFieldLobby: cena em pixel art (lobby-scenes.ts) desenhada num canvas atrás dos lobos */
 .wolf-field {
   --wolf: 96px;
-  position: relative; width: 100%; height: 240px; overflow: hidden;
+  position: relative; width: 100%; height: 300px; overflow: hidden;
   background: #080514;
   isolation: isolate;
 }
-@media (min-width: 640px) { .wolf-field { --wolf: 128px; height: 300px; } }
+@media (min-width: 640px) { .wolf-field { --wolf: 128px; } }
 .wolf-field > * { position: absolute; }
 .wolf-field__scene { left: 0; top: 0; image-rendering: pixelated; }
 .wolf-actor { position: absolute; width: var(--wolf); height: var(--wolf); }
@@ -2063,24 +2066,18 @@ select,
   30%, 34% { transform: scale(.014, 1); } 70%, 100% { transform: scale(1, 1); }
 }
 
-/* ===== Páginas de erro (components/ErrorPage.tsx) ===== */
-.err-code {
-  position: relative; font-family: 'Silkscreen', cursive; font-weight: 700;
-  font-size: clamp(64px, 19vw, 128px); line-height: .85; letter-spacing: .06em; color: #fff;
-  text-shadow: 0 0 12px var(--neon-c), 0 0 40px var(--neon-c);
+/* Computador (2.0): painel fixo à direita nas telas de jogo (`SidePanel.tsx`) e folhas no centro. */
+.side-panel { position: fixed; top: 73px; right: 0; bottom: 0; z-index: 30; display: flex; width: 360px; flex-direction: column; border-left: 1px solid var(--border); background: var(--card); }
+@media (min-width: 1024px) {
+  [data-with-panel] { padding-right: 360px; }
+  [data-with-panel] .game-header { position: fixed; inset: 0 0 auto 0; width: auto; height: auto; margin: 0; padding: env(safe-area-inset-top) 0 0; }
+  [data-with-panel] main { justify-content: safe center; padding-top: 89px; padding-bottom: 16px; }
+  [data-with-panel] main:has(.wolf-field) { width: 100%; padding: 73px 0 0; }
+  [data-with-panel] .wolf-field { height: calc(100dvh - 73px); }
+  /* com a lista de quem já jogou no painel, a lista simples de jogadores sai */
+  .side-info:has([data-done]) [data-players] { display: none; }
+  .side-actions [data-role="game"]::after, .side-actions [data-role="warning"]::after { content: "Enter"; border: 1px solid currentColor; border-radius: 5px; padding: 2px 6px; font-size: 10px; opacity: .75; }
+  .side-actions [data-space] [data-role="game"]::after { content: "Espaço"; }
+  .side-actions [role="group"] [data-role]::after { content: none; }
+  .side-actions [data-hint]::after { content: attr(data-hint) !important; }
 }
-.err-code::before, .err-code::after {
-  content: attr(data-t); position: absolute; inset: 0; mix-blend-mode: screen; opacity: .8; pointer-events: none;
-}
-.err-code::before { color: var(--neon-cyan); transform: translate(-3px, 0); clip-path: inset(0 0 55% 0); animation: err-glitch 3.2s steps(1) infinite; }
-.err-code::after { color: var(--neon-pink); transform: translate(3px, 0); clip-path: inset(55% 0 0 0); animation: err-glitch 3.2s steps(1) infinite reverse; }
-@keyframes err-glitch { 0%, 88%, 100% { transform: translate(0); } 90% { transform: translate(-6px, 2px); } 94% { transform: translate(5px, -2px); } }
-.err-wolf { width: 92px; height: auto; filter: drop-shadow(0 0 10px var(--neon-pink)); animation: err-float 4s ease-in-out infinite; }
-.err-wolf-lost { filter: drop-shadow(0 0 10px var(--neon-cyan)); }
-@keyframes err-float { 50% { transform: translateY(-6px); } }
-.err-pin { display: flex; gap: 8px; }
-.err-pin i {
-  display: grid; place-items: center; width: 48px; height: 58px; font-style: normal; font-family: 'Silkscreen', cursive; font-size: 24px;
-  border: 2px solid #4a34a8; border-radius: 6px; background: #0a0618; color: #ff4552; text-shadow: 0 0 10px #ff4552;
-}
-@media (prefers-reduced-motion: reduce) { .err-code::before, .err-code::after, .err-wolf { animation: none; } }

@@ -8,6 +8,9 @@ import { ErrorPage } from "@/components/ErrorPage";
 import { useGameStore } from "@/lib/store";
 import { TimeGame } from "@/pages/games/TimeGame";
 import { Home } from "@/pages/HomePage";
+import { JoinPage } from "@/pages/JoinPage";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { tabs } from "@/components/TabBar";
 import { ImpostorGame } from "@/pages/games/ImpostorGame";
 import { CampoMinadoGame } from "@/pages/games/CampoMinadoGame";
 import { LettersGame } from "@/pages/games/LettersGame";
@@ -37,7 +40,9 @@ function App() {
   const [lastPath, setLastPath] = useState(location.pathname);
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname);
-    if (!plain) setRun({ key: Date.now(), id: getTransitionId() });
+    // entre abas a troca é seca, como num app
+    const tabSwitch = [lastPath, location.pathname].every((path) => tabs.some((tab) => tab.to === path));
+    if (!plain && !tabSwitch) setRun({ key: Date.now(), id: getTransitionId() });
   }
 
   useEffect(() => {
@@ -65,6 +70,8 @@ function App() {
           <ErrorBoundary resetKey={location.pathname}>
           <Routes location={location}>
             <Route path="/" element={<Home />} />
+            <Route path="/entrar" element={<JoinPage />} />
+            <Route path="/perfil" element={<ProfilePage />} />
             <Route path="/letters" element={<LettersGame />} />
             <Route path="/weight" element={<WeightGame />} />
             <Route path="/number" element={<NumberGame />} />

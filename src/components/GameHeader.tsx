@@ -1,4 +1,4 @@
-import { ArrowLeft, LogOut, Settings, Volume2, VolumeX, RotateCcw } from "lucide-react";
+import { ArrowLeft, LogOut, Settings, Volume2, VolumeX, RotateCcw, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -7,60 +7,41 @@ import { gameButtonVariants } from "@/components/games/GameButton";
 import { RoomPlayers, type RoomInfo } from "@/components/games/RoomPlayers";
 import { useGameStore } from "@/lib/store";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BottomSheet } from "@/components/BottomSheet";
 import { GameButton } from "@/components/games/GameButton";
-import { GameDialogFooter } from "@/components/games/GameDialogFooter";
+import { ProfileDialog } from "@/components/ProfileDialog";
 
 /** Saída da sala: o anfitrião encerra a sala para todos; os demais só saem. Sempre pede confirmação. */
 export type RoomLeave = { host: boolean; onConfirm: () => void };
 
-export function GameHeader({ title, onSettings, onReset, room, actions, leave }: { title: string; onSettings?: () => void; onReset?: () => void; room?: RoomInfo; actions?: ReactNode; leave?: RoomLeave }) {
-  const { soundEnabled, setSoundEnabled } = useGameStore();
+export function GameHeader({ title, subtitle, onSettings, onReset, room, actions, leave }: { title: string; /** Onde a partida está (ex.: "Rodada 3 de 10"); sem ele, o PIN da sala. */ subtitle?: string; onSettings?: () => void; onReset?: () => void; room?: RoomInfo; actions?: ReactNode; leave?: RoomLeave }) {
+  const { soundEnabled, setSoundEnabled, profile } = useGameStore();
+  const [profileOpen, setProfileOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
     <TooltipProvider>
-      <div className="flex items-center gap-4 pt-4 pb-5">
-        {leave ? (
-          <Button variant="ghost" size="icon" aria-label="Voltar" className={gameButtonVariants({ variant: "special", size: "icon" })} onClick={() => setConfirmOpen(true)}>
-            <ArrowLeft size={22} />
-          </Button>
-        ) : (
-          <Button asChild variant="ghost" size="icon" aria-label="Voltar" className={gameButtonVariants({ variant: "special", size: "icon" })}>
-            <Link to="/#jogos">
-              <ArrowLeft size={22} />
-            </Link>
-          </Button>
-        )}
-        <div>
-          <h1 className="mt-[3px] font-game-pixel text-[22px] font-bold text-white max-[480px]:text-[15px]">{title}</h1>
-          {room ? (
-            <span className="mt-1 flex w-fit items-center gap-2 font-game-pixel text-[10px] tracking-[.16em] text-brand-accent">
-              PIN
-              <strong className="rounded-md border-2 border-[#6b3cff] bg-card px-2 py-0.5 text-[12px] tracking-[.25em] text-white shadow-[0_0_8px_rgba(107,60,255,.5)]">
-                {room.pin}
-              </strong>
-            </span>
+      <header className="game-header full-bleed sticky top-0 z-40 mb-4 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1180px] items-center gap-1.5 px-4 sm:gap-2">
+          {leave ? (
+            <IconButton label={leave.host ? "Encerrar sala" : "Sair da sala"} onClick={() => setConfirmOpen(true)}>
+              <LogOut size={20} />
+            </IconButton>
           ) : (
-            <span className="text-[10px] font-extrabold tracking-[.16em] text-[#a29bfe]">ALCATEIA GAMES</span>
+            <Button asChild variant="ghost" size="icon" aria-label="Voltar" className={gameButtonVariants({ variant: "special", size: "icon" })}>
+              <Link to="/#jogos">
+                <ArrowLeft size={20} />
+              </Link>
+            </Button>
           )}
-        </div>
-        <div className="ml-auto flex gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h1 className="truncate font-game-pixel text-[14px] font-bold text-white">{title}</h1>
+            <span className="truncate text-xs text-secondary">{subtitle ?? (room ? `PIN ${room.pin}` : "Alcateia Games")}</span>
+          </div>
           {actions}
-          {room && <RoomPlayers {...room} />}
-          <IconButton
-            label={soundEnabled ? "Desligar sons" : "Ligar sons"}
-            onClick={() => setSoundEnabled(!soundEnabled)}>
-            {soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
-          </IconButton>
           {onSettings && (
             <IconButton label="Abrir configurações" onClick={onSettings}>
               <Settings size={20} />
-            </IconButton>
-          )}
-          {leave && (
-            <IconButton label={leave.host ? "Encerrar sala" : "Sair da sala"} onClick={() => setConfirmOpen(true)}>
-              <LogOut size={20} />
             </IconButton>
           )}
           {onReset && (
@@ -68,34 +49,46 @@ export function GameHeader({ title, onSettings, onReset, room, actions, leave }:
               <RotateCcw size={20} />
             </IconButton>
           )}
+          {room && <RoomPlayers {...room} />}
+          {/* sem a navbar, é por aqui que quem ainda não tem nome define o perfil */}
+          {!room && !profile.name && (
+            <IconButton label="Editar perfil" onClick={() => setProfileOpen(true)}>
+              <UserRound size={20} />
+            </IconButton>
+          )}
+          <IconButton label={soundEnabled ? "Desligar sons" : "Ligar sons"} onClick={() => setSoundEnabled(!soundEnabled)}>
+            {soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          </IconButton>
         </div>
-      </div>
+      </header>
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       {leave && (
-        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <DialogContent className="w-[min(450px,calc(100%-32px))] rounded-[6px] border-2 border-[#4a34a8] bg-[#150d33] p-6 text-white shadow-[0_20px_70px_rgba(0,0,0,.4)] sm:max-w-[450px]">
-            <DialogHeader>
-              <DialogTitle className="font-game-pixel text-[20px] font-bold">{leave.host ? "Encerrar sala?" : "Sair da sala?"}</DialogTitle>
-              <DialogDescription className="my-3 mb-[25px] text-xs leading-[1.5] text-[#9b97b2]">
-                {leave.host
-                  ? "Você é o anfitrião: a sala será encerrada e todos os jogadores serão desconectados."
-                  : "Você deixa a partida e volta para a tela inicial do jogo."}
-              </DialogDescription>
-            </DialogHeader>
-            <GameDialogFooter>
-              <GameButton variant="special" onClick={() => setConfirmOpen(false)}>
-                Cancelar
-              </GameButton>
+        <BottomSheet
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title={leave.host ? "Encerrar sala?" : "Sair da sala?"}
+          description={
+            leave.host
+              ? "Você é o anfitrião: a sala será encerrada e todos os jogadores serão desconectados."
+              : "Você pode voltar com o mesmo PIN enquanto a sala existir."
+          }
+          footer={
+            <div className="flex flex-col gap-2.5">
               <GameButton
-                variant={leave.host ? "danger" : "game"}
+                variant={leave.host ? "danger" : "special"}
                 onClick={() => {
                   setConfirmOpen(false);
                   leave.onConfirm();
                 }}>
                 <LogOut /> {leave.host ? "Encerrar sala" : "Sair da sala"}
               </GameButton>
-            </GameDialogFooter>
-          </DialogContent>
-        </Dialog>
+              <GameButton variant="info" onClick={() => setConfirmOpen(false)}>
+                Continuar jogando
+              </GameButton>
+            </div>
+          }>
+          {null}
+        </BottomSheet>
       )}
     </TooltipProvider>
   );

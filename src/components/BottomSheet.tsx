@@ -23,8 +23,8 @@ export function BottomSheet({ open, onOpenChange, title, description, footer, ch
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="neon-box mx-auto max-h-[90dvh] w-full max-w-[560px] gap-0 overflow-hidden rounded-t-[18px] bg-[#150d33] p-0 text-white [--neon-c:#6b3cff]">
-        <div aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-[#4a34a8]" />
+        className="neon-box mx-auto max-h-[90dvh] w-full max-w-[560px] gap-0 overflow-hidden rounded-t-[18px] bg-[#150d33] p-0 text-white [--neon-c:#6b3cff] lg:inset-y-0 lg:my-auto lg:data-[side=bottom]:h-fit lg:rounded-[18px]">
+        <div aria-hidden="true" className="mx-auto mt-2.5 lg:invisible h-1.5 w-12 shrink-0 rounded-full bg-[#4a34a8]" />
         <SheetHeader className="flex-row items-start justify-between gap-3 px-5 pt-3 pb-3">
           <div className="min-w-0">
             <SheetTitle className="font-game-pixel text-[16px] leading-tight font-bold text-white [text-shadow:0_0_8px_var(--neon-pink)]">
@@ -40,7 +40,7 @@ export function BottomSheet({ open, onOpenChange, title, description, footer, ch
             </GameButton>
           </SheetClose>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
         {footer && (
           <div className="shrink-0 border-t border-[#4a34a8]/60 bg-[#150d33] px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {footer}

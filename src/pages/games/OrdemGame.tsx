@@ -1,10 +1,10 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { LogIn, Play, Plus, RotateCcw, SkipForward } from "lucide-react";
+import { Play, RotateCcw, SkipForward } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
-import { celebrate, GameActions, GameHeader, Shell } from "@/components";
-import { Badge } from "@/components/ui/badge";
+import { celebrate, GameHeader, Shell } from "@/components";
 import { playExplosionSound, playSuccessHorn, playTickSound } from "@/lib/audio";
 import { supabase } from "@/lib/realtime";
 import {
@@ -20,18 +20,20 @@ import {
 import { createRoomPin, tabClientId } from "@/lib/utils";
 import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
+import { useShortcut } from "@/hooks/useShortcut";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
+import { RoomLobby } from "@/components/games/RoomLobby";
 import { CardTable, MistakeReplay, PlayingCard, type Seat } from "@/components/games/OrdemTable";
 
 type Person = { name: string; avatar: string };
@@ -62,7 +64,6 @@ function writeSavedGame(pin: string, game: OrdemState | null) {
 export function OrdemGame() {
   const navigate = useNavigate();
   const [room, setRoom] = useState("");
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [joined, setJoined] = useState(false);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [roomClosed, setRoomClosed] = useState(false);
@@ -252,6 +253,12 @@ export function OrdemGame() {
     else await channelRef.current?.send({ type: "broadcast", event: "play-request", payload: { playerId: playerId.current } });
   };
 
+  useShortcut((event) => {
+    if (event.key !== " ") return;
+    void playCard();
+    return true;
+  });
+
   const resetRoomState = () => {
     setJoined(false);
     setLastRoom(null, null);
@@ -294,59 +301,19 @@ export function OrdemGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
-            title="Ordem silenciosa"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="ordem"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
+            title="Ordem"
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="ordem" size={57} />
-              <h2 className={roomHeadingClass}>Em ordem, sem falar</h2>
-              <p className={roomDescriptionClass}>
-                Cooperativo: cada um recebe cartas de 1 a 100 e o grupo precisa jogar todas em ordem crescente, sem
-                conversar. Você só joga a sua carta mais baixa. Se alguém jogar enquanto outro tinha uma menor, o grupo
-                perde uma vida.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={createRoom}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="ordem"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="ordem"
+            heading="Em ordem, sem falar"
+            description="Joguem as cartas do menor para o maior número, só no olhar."
+            tags={["2+ jogadores", "3 vidas"]}
+            onCreate={createRoom}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <JoinRoomDialog
             open={joinDialogOpen}
             onOpenChange={setJoinDialogOpen}
@@ -361,27 +328,20 @@ export function OrdemGame() {
   if (!game)
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Ordem silenciosa" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <p className={roomDescriptionClass}>
-              {STARTING_LIVES} vidas · nível 1 começa com uma carta para cada um · último nível:{" "}
-              {playerIds.length <= 2 ? 12 : playerIds.length === 3 ? 10 : 8}
-            </p>
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => publish(startGame(playerIds))}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
-            {isHost && playerIds.length < 2 && (
-              <small className="text-xs text-[#bcb5cf]">É preciso pelo menos 2 jogadores na sala.</small>
-            )}
+        <main className={gameMainClass}>
+          <GameHeader title="Ordem" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <RoomLobby
+            game="ordem"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" disabled={playerIds.length < 2} onClick={() => publish(startGame(playerIds))}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[`${STARTING_LIVES} vidas`, "Nível 1: uma carta", `Último nível: ${playerIds.length <= 2 ? 12 : playerIds.length === 3 ? 10 : 8}`]}
+            hint={isHost && playerIds.length < 2 && "É preciso pelo menos 2 jogadores na sala."}>
             <RoomDirectory
               game="ordem"
               isHosting={isHost}
@@ -391,7 +351,7 @@ export function OrdemGame() {
               pin={room}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
         </main>
       </Shell>
     );
@@ -406,33 +366,58 @@ export function OrdemGame() {
     cards: hand.length,
     self: id === playerId.current,
   }));
+  // o replay do erro roda em cima da mesa; o quadro de nível ou de fim só entra depois dele
+  const panel = !replay && (over || game.status === "level-done") ? game.status : null;
+  const outcome = game.status === "won" ? "A alcateia venceu!" : `Chegaram ao nível ${game.level}`;
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Ordem silenciosa" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[640px] flex-col items-center gap-6">
-          <div className="flex w-full items-end justify-between gap-4">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-              <span className="text-sm text-[#c9c4dd]">Nível</span>
-              <LedSign className="w-full text-center">
-                {game.level}/{game.maxLevel}
-              </LedSign>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-              <span className="text-sm text-[#c9c4dd]">Vidas</span>
-              <div className="flex h-[52px] items-center gap-1" aria-label={`${game.lives} de ${STARTING_LIVES} vidas`}>
-                {Array.from({ length: STARTING_LIVES }, (_, index) => (
-                  <GameIcon key={index} id="vida" size={36} className={index < game.lives ? "" : "opacity-20 grayscale"} />
-                ))}
-              </div>
-            </div>
-          </div>
+      <main className={gameMainClass}>
+        <GameHeader
+          title="Ordem"
+          subtitle={over ? "Fim de jogo" : `Nível ${game.level} de ${game.maxLevel}`}
+          room={{ pin: room, players: roster }}
+          leave={leaveConfig}
+        />
+        <section className="mx-auto mb-4 flex w-full max-w-[520px] flex-1 flex-col items-center gap-3.5 text-center">
+          <StatRow
+            stats={[
+              { label: "Nível", value: `${game.level}/${game.maxLevel}` },
+              {
+                label: "Vidas",
+                value: (
+                  <span role="img" className="flex items-center gap-1" aria-label={`${game.lives} de ${STARTING_LIVES} vidas`}>
+                    {Array.from({ length: STARTING_LIVES }, (_, index) => (
+                      <GameIcon key={index} id="vida" size={24} className={index < game.lives ? "" : "opacity-20 grayscale"} />
+                    ))}
+                  </span>
+                ),
+              },
+            ]}
+          />
 
-          <CardTable seats={seats} pile={game.pile}>
-            <AnimatePresence>
-              {replay && <MistakeReplay key={replay.id} entries={replay.entries} people={personOf} onClose={closeReplay} />}
-            </AnimatePresence>
-          </CardTable>
+          {panel ? (
+            <div className="flex w-full flex-1 flex-col items-center justify-center gap-4">
+              {panel !== "lost" && <GameIcon id="trofeu" size={88} />}
+              <h2 className={`font-game-pixel text-xl leading-snug ${panel === "level-done" ? "text-[#7dffb0]" : ""}`}>
+                {panel === "level-done" ? `Nível ${game.level} concluído!` : outcome}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {panel === "level-done"
+                  ? `Vem aí o nível ${game.level + 1}.`
+                  : panel === "won"
+                    ? `Todos os ${game.maxLevel} níveis em ordem e em silêncio.`
+                    : "As vidas acabaram. Tentem de novo, no ritmo da alcateia."}
+              </p>
+            </div>
+          ) : (
+            <div className="flex w-full flex-1 items-center py-4">
+              <CardTable seats={seats} pile={game.pile}>
+                <AnimatePresence>
+                  {replay && <MistakeReplay key={replay.id} entries={replay.entries} people={personOf} onClose={closeReplay} />}
+                </AnimatePresence>
+              </CardTable>
+            </div>
+          )}
           <p className="sr-only" aria-live="polite">
             {lastPlayed && `${nameOf(lastPlayed.by)} jogou ${lastPlayed.card}.`}
             {mistake &&
@@ -443,17 +428,17 @@ export function OrdemGame() {
           </p>
 
           {waitingHost && (
-            <p role="status" className="w-full rounded-md border border-[#fdcb6e] bg-[#2a220f] p-3 text-center text-sm text-[#ffe9a8]">
+            <p role="status" className="w-full rounded-md border border-[#fdcb6e] bg-[#2a220f] p-3 text-sm text-[#ffe9a8]">
               O anfitrião saiu da sala. As jogadas voltam quando ele reconectar.
             </p>
           )}
+        </section>
 
-          {game.status === "playing" && (
-            <div className="flex w-full flex-col items-center gap-3">
-              <span className="text-xs tracking-[.12em] text-[#9b97b2] uppercase">
-                {myHand.length > 0 ? "Sua mão · toque na carta mais baixa para jogar" : "Sua mão"}
-              </span>
-              {myHand.length > 0 ? (
+        <BottomDock>
+          {game.status === "playing" ? (
+            myHand.length > 0 ? (
+              <>
+                <span className="text-xs text-muted-foreground">Sua mão · toque na carta mais baixa para jogar<span className="hidden lg:inline"> (Espaço)</span></span>
                 <div className="flex flex-wrap justify-center gap-2">
                   {myHand.map((card, index) =>
                     index === 0 ? (
@@ -464,7 +449,7 @@ export function OrdemGame() {
                         aria-label={`Jogar a carta ${card}`}
                         whileHover={{ y: -6 }}
                         whileTap={{ scale: 0.92 }}
-                        className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff] ">
+                        className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]">
                         <PlayingCard value={card} size="lg" className="shadow-[0_0_0_2px_#00e5ff,0_0_18px_#00e5ff99]" />
                       </motion.button>
                     ) : (
@@ -472,52 +457,33 @@ export function OrdemGame() {
                     ),
                   )}
                 </div>
-              ) : (
-                <p className={roomDescriptionClass}>
-                  {game.hands[playerId.current]
-                    ? "Suas cartas acabaram. Aguarde os outros."
-                    : "Você entrou no meio: acompanhe até o próximo nível."}
-                </p>
-              )}
-            </div>
-          )}
-
-          {game.status === "level-done" && (
-            <div className="flex flex-col items-center gap-3 text-center">
-              <h2 className="font-heading text-[28px] font-bold text-[#7dffb0]">Nível {game.level} concluído!</h2>
-              {isHost ? (
-                <GameActions>
-                  <GameButton variant="game" onClick={() => publish(nextLevel(game, playerIds))}>
-                    <SkipForward /> Nível {game.level + 1}
-                  </GameButton>
-                </GameActions>
-              ) : (
-                <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o próximo nível.</p>
-              )}
-            </div>
-          )}
-
-          {over && (
-            <div className="flex flex-col items-center gap-3 text-center">
-              <Badge variant="outline">FIM DE JOGO</Badge>
-              <h2 className="font-heading text-[28px] font-bold">
-                {game.status === "won" ? "A alcateia venceu!" : `Chegaram ao nível ${game.level}`}
-              </h2>
-              <p className={roomDescriptionClass}>
-                {game.status === "won"
-                  ? `Todos os ${game.maxLevel} níveis em ordem e em silêncio.`
-                  : "As vidas acabaram. Tentem de novo, no ritmo da alcateia."}
-              </p>
+              </>
+            ) : (
+              <DockNote>
+                {game.hands[playerId.current] ? "Suas cartas acabaram. Aguarde os outros." : "Você entrou no meio: acompanhe até o próximo nível."}
+              </DockNote>
+            )
+          ) : over ? (
+            <>
               {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={() => publish(null)}>
-                    <RotateCcw /> Jogar novamente
-                  </GameButton>
-                </GameActions>
+                <GameButton variant="game" onClick={() => publish(null)}>
+                  <RotateCcw /> Jogar de novo
+                </GameButton>
               )}
-            </div>
+              <ShareButton
+                title="Ordem silenciosa"
+                text={`Ordem silenciosa: ${game.status === "won" ? outcome : `${outcome}.`} Joga com a gente!`}
+                url={`${window.location.origin}${import.meta.env.BASE_URL}ordem?pin=${room}`}
+              />
+            </>
+          ) : isHost ? (
+            <GameButton variant="game" onClick={() => publish(nextLevel(game, playerIds))}>
+              <SkipForward /> Nível {game.level + 1}
+            </GameButton>
+          ) : (
+            <DockNote>Aguarde o anfitrião iniciar o próximo nível.</DockNote>
           )}
-        </section>
+        </BottomDock>
       </main>
     </Shell>
   );

@@ -1,11 +1,10 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useRef, useState } from "react";
-import { LogIn, Play, Plus, RotateCcw, SkipForward, Smartphone, Trophy } from "lucide-react";
+import { Play, RotateCcw, Send, SkipForward, Smartphone, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell } from "@/components";
 import { Label } from "@/components/ui/label";
 import { playExplosionSound, playSuccessHorn, playTickSound } from "@/lib/audio";
 import {
@@ -29,22 +28,23 @@ import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { useShake } from "@/hooks/useShake";
 import { useWakeLock } from "@/hooks/useWakeLock";
-import { GameIcon } from "@/components/games/GameIcon";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import { BatataTable } from "@/components/games/BatataTable";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
+import { RoomLobby } from "@/components/games/RoomLobby";
 
 type RoundStartPayload = { round: number; totalRounds: number; holder: string; scores: Scores; passMode?: PassMode };
 type HolderPayload = { holder: string; previous: string };
@@ -70,7 +70,6 @@ export function BatataGame() {
   const [roundCountInput, setRoundCountInput] = useState(String(DEFAULT_ROUNDS));
   const [roundCountError, setRoundCountError] = useState<string>();
   const [passMode, setPassMode] = useState<PassMode>(DEFAULT_PASS_MODE);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -90,6 +89,7 @@ export function BatataGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: Object.keys(scores).length ? String(scores[id] ?? 0) : undefined,
   }));
   const channelRef = useRef<RealtimeChannel | null>(null);
   const syncRef = useRef<RoomSync | null>(null);
@@ -562,58 +562,19 @@ export function BatataGame() {
   if (!joined)
     return (
       <Shell>
-        <main className="w-full px-5 md:px-10">
+        <main className={gameMainClass}>
           <GameHeader
             title="Batata quente"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="batata"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="batata" size={57} />
-              <h2 className={roomHeadingClass}>Não fique com a bomba</h2>
-              <p className={roomDescriptionClass}>
-                A bomba explode em um momento que ninguém sabe. Quem estiver com ela agita o celular para passar a
-                batata a outro jogador da sala. Quem explode perde um ponto.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="batata"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="batata"
+            heading="Não fique com a bomba"
+            description="A bomba tem tempo escondido. Passe antes que ela exploda na sua mão."
+            tags={["2+ jogadores", "−1 por explosão"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}
@@ -644,51 +605,35 @@ export function BatataGame() {
 
   if (finished) {
     const ranking = finalRanking(playerIds, scores);
+    const champions = ranking.filter((entry) => entry.rank === 1).map((entry) => players[entry.id]?.name ?? "Jogador");
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Batata quente" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <Card className="mx-auto my-[35px] flex w-full max-w-[670px] items-center rounded-[6px] p-9 text-center sm:p-9">
-            <CardContent className="flex w-full flex-col items-center gap-5">
-              <Trophy className="mb-3 text-[#fdcb6e]" size={48} />
-              <Badge variant="outline">RESULTADO FINAL</Badge>
-              <h2 className="mt-2.5 mb-[25px] font-heading text-[34px] font-bold">Pódio da alcateia</h2>
-              <p className={roomDescriptionClass}>Vence quem explodiu menos vezes.</p>
-              <div className="mb-[25px] grid w-full gap-2">
-                {ranking.map(({ id, score, rank }) => {
-                  const isWinner = rank === 1;
-                  return (
-                    <div
-                      className={`grid grid-cols-[42px_1fr_auto] items-center gap-3 rounded-[6px] bg-[#1b1040] p-3.5 text-left ${isWinner ? "bg-[#fdcb6e] text-[#29223e]" : ""}`}
-                      key={id}>
-                      <span
-                        className={`font-heading text-xl font-bold ${isWinner ? "text-[#4b3c16]" : "text-[#bbb5d3]"}`}>
-                        {rank}º
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <strong className="whitespace-nowrap">
-                          {players[id]?.avatar} {players[id]?.name}
-                        </strong>
-                        {isWinner && (
-                          <Badge className="h-5 rounded-md bg-[#4b3c16] px-1.5 text-[10px] font-bold text-white uppercase">
-                            Vencedor
-                          </Badge>
-                        )}
-                      </div>
-                      <small className={isWinner ? "text-[#4b3c16]" : "text-[#b8b2c8]"}>{formatPoints(score)}</small>
-                    </div>
-                  );
-                })}
-              </div>
-              {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={backToLobby}>
-                    <RotateCcw /> Jogar novamente
-                  </GameButton>
-                </GameActions>
-              )}
-            </CardContent>
-          </Card>
+        <main className={gameMainClass}>
+          <GameHeader title="Batata quente" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium
+              subtitle={`Menos explosões em ${roundCount} ${roundCount === 1 ? "rodada" : "rodadas"}`}
+              entries={ranking.map(({ id, score }) => ({
+                id,
+                name: players[id]?.name ?? "Jogador",
+                avatar: players[id]?.avatar ?? "🐺",
+                points: score,
+              }))}
+              format={formatPoints}
+            />
+          </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Batata quente"
+              text={`Batata quente: ${champions.length === 1 ? `${champions[0]} foi quem menos explodiu` : `empate entre ${champions.join(", ")}`}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}batata?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
@@ -697,50 +642,35 @@ export function BatataGame() {
   if (round === 0)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Batata quente"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <dl aria-label="Configurações da sala" className="grid w-full max-w-[340px] grid-cols-2 gap-2">
-              {[
-                ["Rodadas", String(roundCount)],
-                ["Passe", PASS_MODE_LABELS[passMode]],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-                  <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
-                  <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            {isHost ? (
-              <GameActions>
+          <RoomLobby
+            game="batata"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+              action={
                 <GameButton variant="game" disabled={playerIds.length < MIN_PLAYERS} onClick={() => startRound(1)}>
                   <Play /> Iniciar
                 </GameButton>
-                {sensorButton}
-              </GameActions>
-            ) : (
-              <>
-                <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-                {sensorButton && <GameActions>{sensorButton}</GameActions>}
-              </>
-            )}
-            {isHost && playerIds.length < MIN_PLAYERS && (
-              <small className="text-xs text-[#bcb5cf]">Chame pelo menos mais um jogador para começar.</small>
-            )}
-            {passMode === "random" && (shake.denied || shake.insecure) && (
-              <small className="text-xs text-[#bcb5cf]">
-                {shake.insecure
-                  ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata."
-                  : "Sensor bloqueado: use o botão para passar a batata."}
-              </small>
-            )}
+              }
+              tags={[`${roundCount} rodadas`, `Passe: ${PASS_MODE_LABELS[passMode]}`]}
+              extra={sensorButton}
+              hint={
+                <>
+                  {isHost && playerIds.length < MIN_PLAYERS && <span className="block">Chame pelo menos mais um jogador para começar.</span>}
+                  {passMode === "random" && (shake.denied || shake.insecure) && (
+                    <span className="block">
+                      {shake.insecure ? "O agito só funciona em HTTPS neste aparelho: use o botão para passar a batata." : "Sensor bloqueado: use o botão para passar a batata."}
+                    </span>
+                  )}
+                </>
+              }>
             <RoomDirectory
               game="batata"
               isHosting={isHost}
@@ -751,7 +681,7 @@ export function BatataGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}
@@ -774,83 +704,77 @@ export function BatataGame() {
     );
 
   // Jogo e explosão ficam no mesmo trecho para a mesa continuar montada: a bomba explode no avatar em que estava.
+  const boom = exploded !== null;
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Batata quente" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[700px] select-none flex-col items-center gap-6">
-          <div className="flex w-full max-w-[340px] flex-col items-center gap-3 text-center sm:max-w-[500px]">
-            <span className="text-base text-[#c9c4dd]">Rodada</span>
-            <LedSign className="w-full text-center">
-              {round}/{roundCount}
-            </LedSign>
-          </div>
+      <main className={gameMainClass}>
+        <GameHeader title="Batata quente" subtitle={`Rodada ${round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <section className="mx-auto mb-4 flex w-full max-w-[520px] flex-1 select-none flex-col items-center gap-3.5 text-center">
+          <StatRow
+            stats={[
+              { label: "Rodada", value: `${round}/${roundCount}` },
+              { label: "Seus pontos", value: scores[playerId.current] ?? 0, color: "#ff8fab" },
+            ]}
+          />
           <BatataTable
             players={roster}
             selfId={playerId.current}
             holderId={holder}
             explodedId={exploded}
             passMode={passMode}
-            onPass={selfIsHolder && exploded === null ? requestPass : undefined}
+            onPass={selfIsHolder && !boom ? requestPass : undefined}
           />
-          {exploded !== null ? (
+          {boom ? (
             <>
-              <h2 aria-live="assertive" className="font-heading text-[28px] font-bold text-[#fca5a5]">
+              <h2 aria-live="assertive" className="font-game-pixel text-lg text-[#ff8fab]">
                 {exploded === playerId.current ? "Você explodiu" : `${nameOf(exploded)} explodiu`}
               </h2>
-              <div className="w-full max-w-[560px]">
-                <PartialPodium
-                  players={roster.map((player) => ({
-                    id: player.id,
-                    name: player.name,
-                    avatar: player.avatar,
-                    excessMs: scores[player.id] ?? 0,
-                  }))}
-                  previousOrder={previousOrder}
-                  selfId={playerId.current}
-                  higherIsBetter
-                  format={formatPoints}
-                />
-              </div>
-              {isHost ? (
-                <GameActions>
-                  {round < roundCount ? (
-                    <GameButton
-                      variant="game"
-                      disabled={playerIds.length < MIN_PLAYERS}
-                      onClick={() => startRound(round + 1)}>
-                      <SkipForward /> Próxima rodada
-                    </GameButton>
-                  ) : (
-                    <GameButton variant="warning" onClick={finishGame}>
-                      <Trophy /> Ver pódio
-                    </GameButton>
-                  )}
-                </GameActions>
-              ) : (
-                <p className={roomDescriptionClass}>Aguarde o anfitrião continuar.</p>
-              )}
+              <PartialPodium
+                players={roster.map((player) => ({
+                  id: player.id,
+                  name: player.name,
+                  avatar: player.avatar,
+                  excessMs: scores[player.id] ?? 0,
+                }))}
+                previousOrder={previousOrder}
+                selfId={playerId.current}
+                higherIsBetter
+                format={formatPoints}
+              />
             </>
           ) : (
-            <>
-              <p aria-live="polite" className="min-h-8 font-game-pixel text-xl text-[#ffd1ea]">
-                {selfIsHolder ? "A batata está com você" : `${nameOf(holder)} está com a batata`}
-              </p>
-              {selfIsHolder && (
-                <>
-                  <small className="text-center text-sm text-[#c9c4dd]">
-                    {passMode === "aim"
-                      ? "Segure na mesa, mire em um jogador e solte para lançar a bomba"
-                      : shake.supported
-                        ? "Toque na mesa ou agite o celular para passar"
-                        : "Toque na mesa para passar"}
-                  </small>
-                  {sensorButton && <GameActions>{sensorButton}</GameActions>}
-                </>
-              )}
-            </>
+            <p aria-live="polite" className={`min-h-8 font-game-pixel text-base ${selfIsHolder ? "text-[#ff8fab]" : "text-foreground"}`}>
+              {selfIsHolder ? "A batata está com você!" : `${nameOf(holder)} está com a batata`}
+            </p>
           )}
         </section>
+        <BottomDock>
+          {boom ? (
+            !isHost ? (
+              <DockNote>Aguarde o anfitrião continuar.</DockNote>
+            ) : round < roundCount ? (
+              <GameButton variant="game" disabled={playerIds.length < MIN_PLAYERS} onClick={() => startRound(round + 1)}>
+                <SkipForward /> Próxima rodada
+              </GameButton>
+            ) : (
+              <GameButton variant="warning" onClick={finishGame}>
+                <Trophy /> Ver pódio
+              </GameButton>
+            )
+          ) : !selfIsHolder ? (
+            <DockNote>Aguarde a bomba chegar.</DockNote>
+          ) : passMode === "aim" ? (
+            <DockNote>Segure na mesa, mire em um jogador e solte.</DockNote>
+          ) : (
+            <>
+              <GameButton variant="game" onClick={() => requestPass()}>
+                <Send /> Passar a bomba
+              </GameButton>
+              {sensorButton}
+              {shake.supported && <small className="text-xs text-muted-foreground">Ou toque na mesa, ou agite o celular.</small>}
+            </>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );

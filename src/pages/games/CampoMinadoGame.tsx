@@ -1,11 +1,15 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
+import { BottomDock, DockNote } from "@/components/BottomDock";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "@/components/games/GameIcon";
-import { RotateCcw, Plus, LogIn, Play } from "lucide-react";
+import { Check, Eye, EyeOff, RotateCcw, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { GameActions, GameDialogFooter, GameHeader, Shell, Switch } from "@/components";
+import { GameDialogFooter, GameHeader, Shell, Switch } from "@/components";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Card, CardContent } from "@/components/ui/card";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
 import { supabase } from "@/lib/realtime";
 import { useGameStore } from "@/lib/store";
 import { playDigSound, playExplosionSound, playTickSound, playTimerEndSound } from "@/lib/audio";
@@ -16,7 +20,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { IconCounter } from "@/components/IconCounter";
 import { NeonSlider } from "@/components/NeonSlider";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
@@ -25,8 +29,6 @@ import { OrientationGuide } from "@/components/games/OrientationGuide";
 import { PlayerLivesBar } from "@/components/games/PlayerLivesBar";
 import { CampoMinadoGrid } from "@/components/games/CampoMinadoGrid";
 import { applyClick, applyTimeout, createMatch, currentPlayerId, forfeit, turnRef, type Match } from "@/lib/campo-minado-rules";
-import { LedSign } from "@/components/games/LedSign";
-import { motion } from "motion/react";
 import type { PlayerListItem } from "@/components/games/PlayerList";
 
 interface PlayerState {
@@ -43,6 +45,7 @@ const turnOf = (payload: { round?: number; turn?: number }) =>
   payload.round === undefined || payload.turn === undefined ? undefined : { round: payload.round, turn: payload.turn };
 
 const TURN_GRACE_MS = 2500;
+const formatLives = (lives: number) => `${lives} ${lives === 1 ? "vida" : "vidas"}`;
 
 export function CampoMinadoGame() {
   const configured = Boolean(supabase);
@@ -62,6 +65,8 @@ export function CampoMinadoGame() {
   const [maxLives, setMaxLives] = useState(3);
   const [bombsPerPlayer, setBombsPerPlayer] = useState(3);
   const [showMyBombs, setShowMyBombs] = useState(true);
+  /** Só neste aparelho: esconde as próprias bombas durante a partida (ex.: tela à vista dos outros). */
+  const [bombsHidden, setBombsHidden] = useState(false);
   // Tempo para escolher uma casa; desligado por padrão. Esgotado, o jogador perde uma vida e a vez passa.
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
   const [turnSeconds, setTurnSeconds] = useState(15);
@@ -88,7 +93,7 @@ export function CampoMinadoGame() {
     name: p.name,
     avatar: p.avatar,
     tag: p.id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
-    status: gamePhase === "LOBBY" ? (p.ready ? <>PRONTO <GameIcon id="ok" size={14} className="inline-block align-middle" /></> : "AGUARDA…") : p.id === activeId ? "VEZ" : undefined,
+    status: gamePhase === "LOBBY" ? (p.ready ? <>PRONTO <GameIcon id="ok" size={14} className="inline-block align-middle" /></> : "AGUARDA…") : match && p.id in match.lives ? `${p.id === activeId ? "VEZ · " : ""}${formatLives(match.lives[p.id])}` : p.id === activeId ? "VEZ" : undefined,
     active: p.id === activeId,
   }));
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
@@ -261,7 +266,6 @@ export function CampoMinadoGame() {
     wasMyTurn.current = isMyTurn;
   }, [isMyTurn, soundEnabled]);
 
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const joinListedRoom = (listedRoom: string) => {
     setRoom(listedRoom);
     setJoined(true);
@@ -401,8 +405,6 @@ export function CampoMinadoGame() {
       ? "SUA VEZ!"
       : `Vez de ${players.find((p) => p.id === activeId)?.name ?? "…"}`;
 
-  const setupCardClass = "mx-auto my-[60px] flex max-w-[800px] flex-col items-center rounded-[6px] py-9 px-7 text-center";
-
   if (!online && !joined) return <ErrorPage kind="offline" />;
   if (!configured) return <ErrorPage kind="multiplayer" />;
   if (roomClosed)
@@ -417,75 +419,55 @@ export function CampoMinadoGame() {
         O anfitrião encerrou a sala e todos os participantes foram desconectados.
       </ErrorPage>
     );
+  const me = players.find((p) => p.id === playerId.current);
+  const iAmReady = me?.ready ?? false;
+  const myLives = match?.lives[playerId.current];
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5 text-center";
+  const subtitle = !joined ? undefined : gamePhase === "LOBBY" ? `PIN ${room} · armando` : gamePhase === "PLAYING" ? `Rodada ${match!.round}` : "Fim de jogo";
+  const survivorTitle =
+    winners.length === 1 ? `${winners[0].name} sobreviveu!` : winners.length > 1 ? "Empate entre os sobreviventes!" : "Ninguém sobreviveu.";
+
   return (
     <Shell>
-      <main className={!joined ? "w-full px-5 md:px-10" : roomPageClass}>
+      <main className={gameMainClass}>
         <GameHeader
           title="Campo Minado"
-          actions={
-            !joined &&
-            !isDesktop && (
-              <RoomDirectory
-                variant="drawer"
-                game="campo-minado"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                onJoin={joinListedRoom}
-              />
-            )
-          }
+          subtitle={subtitle}
           onSettings={joined && isHost && !match ? () => setIsSettingsDialogOpen(true) : undefined}
           room={joined ? { pin: room, players: roster } : undefined}
           leave={joined ? { host: isHost, onConfirm: isHost ? closeRoom : leaveRoom } : undefined}
         />
         {!joined ? (
           <>
-            <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-              <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-                <GameIcon id="campo-minado" size={57} />
-                <h2 className={roomHeadingClass}>Entre numa sala</h2>
-                <p className={roomDescriptionClass}>Crie uma alcateia e tente sobreviver ao campo minado.</p>
-                <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={createRoom}><Plus /> Criar sala</GameButton>
-                <GameButton variant="info" onClick={() => setIsJoinDialogOpen(true)}><LogIn /> Entrar na sala</GameButton>
-              </GameActions>
-              </div>
-              {isDesktop && (
-                <RoomDirectory
-                  game="campo-minado"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  onJoin={joinListedRoom}
-                />
-              )}
-            </section>
+            <RoomEntry
+              game="campo-minado"
+              heading="Onde você pisa?"
+              description="Cada um esconde bombas no campo. Na sua vez, abra uma casa e sobreviva."
+              tags={["Bombas escondidas", "Vidas"]}
+              onCreate={createRoom}
+              onJoin={() => setIsJoinDialogOpen(true)}
+              onJoinListed={joinListedRoom}
+            />
             <JoinRoomDialog open={isJoinDialogOpen} onOpenChange={setIsJoinDialogOpen} pin={room} onPinChange={setRoom} onConfirm={join} />
           </>
         ) : gamePhase === "LOBBY" ? (
-          <div className="flex w-full flex-col items-center gap-5 py-8 text-center">
-              <h2 className={roomHeadingClass}>Lobby de Bombas</h2>
-              <p className={roomDescriptionClass}>Distribua suas {bombsPerPlayer} bombas no campo e clique em Pronto.</p>
-
-              <div className="flex gap-2 mb-4 justify-center">
+          <>
+            <section className={bodyClass}>
+              <StatRow
+                stats={[
+                  { label: "PIN", value: room },
+                  { label: "Prontos", value: `${players.filter((p) => p.ready).length}/${players.length}`, color: "#7dffb0" },
+                  { label: "Campo", value: `${gridSize.rows}×${gridSize.cols}`, color: "#00e5ff" },
+                ]}
+              />
+              <p className="text-sm text-[#c2b9d1]">
+                Toque no campo para esconder suas {bombsPerPlayer} {bombsPerPlayer === 1 ? "bomba" : "bombas"}.
+              </p>
+              <div role="img" aria-label={`${bombsPerPlayer - myBombs.length} de ${bombsPerPlayer} bombas por colocar`} className="flex flex-wrap justify-center gap-2">
                 {Array.from({ length: bombsPerPlayer }).map((_, i) => (
-                  <motion.span
-                    key={i}
-                    animate={{
-                      scale: i < (bombsPerPlayer - myBombs.length) ? 1 : 0.7,
-                      filter: i < (bombsPerPlayer - myBombs.length) ? 'grayscale(0%)' : 'grayscale(100%)',
-                      opacity: i < (bombsPerPlayer - myBombs.length) ? 1 : 0.5,
-                    }}
-                    className="inline-flex"
-                  >
-                    <GameIcon id="campo-minado" size={32} />
-                  </motion.span>
+                  <GameIcon key={i} id="campo-minado" size={28} className={i < bombsPerPlayer - myBombs.length ? "" : "opacity-35 grayscale"} />
                 ))}
               </div>
-
               <div className="w-full overflow-x-auto p-1">
                 <CampoMinadoGrid
                   key={`${gridSize.rows}x${gridSize.cols}`}
@@ -497,17 +479,7 @@ export function CampoMinadoGame() {
                   onCellClick={handleBombPlacement}
                 />
               </div>
-
-              <GameActions className="mt-6">
-                {isHost && (
-                  <GameButton variant="game" onClick={start} disabled={!players.every(p => p.ready)}>
-                    <Play /> Começar jogo
-                  </GameButton>
-                )}
-                <GameButton variant={players.find(p => p.id === playerId.current)?.ready ? "success" : "info"} onClick={toggleReady} disabled={!players.find(p => p.id === playerId.current)?.ready && myBombs.length < bombsPerPlayer}>
-                  {players.find(p => p.id === playerId.current)?.ready ? "Pronto!" : "Marcar como pronto"}
-                </GameButton>
-              </GameActions>
+              <DoneChips label="Quem está pronto" people={players} done={(id) => players.some((p) => p.id === id && p.ready)} />
               <RoomDirectory
                 game="campo-minado"
                 isHosting={isHost}
@@ -517,77 +489,96 @@ export function CampoMinadoGame() {
                 pin={room}
                 onJoin={() => undefined}
               />
-          </div>
-        ) : gamePhase === "PLAYING" && match ? (
-          <div className="flex flex-col items-center gap-4 py-8">
-            <h2 className="neon-text font-game-pixel text-2xl tracking-[.08em]">RODADA {match.round}</h2>
-            {isMyTurn ? (
-              <div className="neon-box blink w-full max-w-[420px] rounded-md px-4 py-3 text-center" role="status" aria-live="polite">
-                <span className="neon-text font-game-pixel text-2xl tracking-[.1em]">{turnLabel}</span>
-              </div>
-            ) : (
-              <p className="font-game-pixel text-sm tracking-[.08em] text-[#c2b9d1]" aria-live="polite">
-                {turnLabel}
-              </p>
-            )}
-            {turnTimerEnabled && secondsLeft !== null && (
-              <LedSign color={secondsLeft <= 5 ? "#ff4552" : "#00e5ff"} className="min-w-[96px] text-center">
-                {secondsLeft}s
-              </LedSign>
-            )}
-            <OrientationGuide
-              isVisible={!orientationDismissed && gridSize.cols > 8 && window.innerWidth < 768}
-              onDismiss={() => setOrientationDismissed(true)}
-            />
-            <PlayerLivesBar
-              players={gamePlayers}
-              order={match.order}
-              activeId={activeId}
-              shuffling={shuffling}
-              onShuffleDone={() => setSettledRound(match.round)}
-            />
-            <div className={`w-full overflow-x-auto p-1 transition-[opacity,filter] duration-300 ${isMyTurn || shuffling ? "" : "opacity-50 saturate-50"}`}>
-              <CampoMinadoGrid
-                key={`${gridSize.rows}x${gridSize.cols}`}
-                rows={gridSize.rows}
-                cols={gridSize.cols}
-                turn={shuffling ? undefined : isMyTurn ? "mine" : "other"}
-                phase="PLAYING"
-                cellStatuses={match.statuses}
-                onCellClick={onCellClick}
-                showMyBombs={showMyBombs}
-                myBombs={myBombs}
-                disabled={!isMyTurn || turnExpired}
-              />
-            </div>
-          </div>
-        ) : (
-          <Card className={setupCardClass}>
-            <CardContent className="flex w-full flex-col items-center gap-5">
-              <GameIcon id="trofeu" size={72} />
-              <h2 className={roomHeadingClass}>Fim de Jogo</h2>
-              <p className={roomDescriptionClass}>
-                {winners.length === 1
-                  ? `${winners[0].avatar} ${winners[0].name} é o sobrevivente!`
-                  : winners.length > 1
-                    ? "Empate! Os sobreviventes terminaram com as mesmas vidas."
-                    : "Ninguém sobreviveu."}
-              </p>
-              <div className="flex flex-col gap-2 w-full max-w-[300px]">
-                {[...gamePlayers].sort((a, b) => b.lives - a.lives).map((p, i) => (
-                  <div key={p.id} className="flex items-center justify-between p-3 rounded-md bg-[#150d33] border-2 border-[#4a34a8]">
-                    <span className="text-white">{i+1}º {p.avatar} {p.name}</span>
-                    <span className="text-brand-gold font-bold">{p.lives} <GameIcon id="vida" size={16} className="inline-block align-middle" /></span>
-                  </div>
-                ))}
-              </div>
-              {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={resetGame}><RotateCcw /> Jogar novamente</GameButton>
-                </GameActions>
+            </section>
+            <BottomDock>
+              <GameButton variant={iAmReady ? "success" : "info"} onClick={toggleReady} disabled={!iAmReady && myBombs.length < bombsPerPlayer}>
+                <Check /> {iAmReady ? "Pronto!" : "Marcar como pronto"}
+              </GameButton>
+              {isHost ? (
+                <GameButton variant="game" onClick={start} disabled={!players.every((p) => p.ready)}>
+                  <Play /> Começar jogo
+                </GameButton>
+              ) : (
+                <DockNote>O anfitrião começa quando todos estiverem prontos.</DockNote>
               )}
-            </CardContent>
-          </Card>
+            </BottomDock>
+          </>
+        ) : gamePhase === "PLAYING" && match ? (
+          <>
+            <section className={bodyClass}>
+              <StatRow
+                stats={[
+                  { label: "Rodada", value: match.round },
+                  ...(turnTimerEnabled
+                    ? [{ label: "Tempo", value: secondsLeft === null ? "–" : `${secondsLeft}s`, color: secondsLeft !== null && secondsLeft <= 5 ? "#ff4552" : "#00e5ff" }]
+                    : []),
+                  { label: "Suas vidas", value: myLives ?? "–", color: "#ff2e93" },
+                ]}
+              />
+              <div
+                role="status"
+                aria-live="polite"
+                className={`grid min-h-12 w-full place-items-center rounded-[10px] px-3 font-game-pixel text-sm ${
+                  isMyTurn ? "bg-accent text-accent-foreground" : "border-2 border-border text-muted-foreground"
+                }`}>
+                {turnLabel}
+              </div>
+              <OrientationGuide
+                isVisible={!orientationDismissed && gridSize.cols > 8 && window.innerWidth < 768}
+                onDismiss={() => setOrientationDismissed(true)}
+              />
+              <PlayerLivesBar
+                players={gamePlayers}
+                order={match.order}
+                activeId={activeId}
+                shuffling={shuffling}
+                onShuffleDone={() => setSettledRound(match.round)}
+              />
+              <div className={`w-full overflow-x-auto p-1 transition-[opacity,filter] duration-300 ${isMyTurn || shuffling ? "" : "opacity-50 saturate-50"}`}>
+                <CampoMinadoGrid
+                  key={`${gridSize.rows}x${gridSize.cols}`}
+                  rows={gridSize.rows}
+                  cols={gridSize.cols}
+                  turn={shuffling ? undefined : isMyTurn ? "mine" : "other"}
+                  phase="PLAYING"
+                  cellStatuses={match.statuses}
+                  onCellClick={onCellClick}
+                  showMyBombs={showMyBombs && !bombsHidden}
+                  myBombs={myBombs}
+                  disabled={!isMyTurn || turnExpired}
+                />
+              </div>
+            </section>
+            {showMyBombs && (
+              <BottomDock>
+                <GameButton variant="special" aria-pressed={bombsHidden} onClick={() => setBombsHidden((hidden) => !hidden)}>
+                  {bombsHidden ? <Eye /> : <EyeOff />} {bombsHidden ? "Mostrar minhas bombas" : "Esconder minhas bombas"}
+                </GameButton>
+              </BottomDock>
+            )}
+          </>
+        ) : (
+          <>
+            <section className={`${bodyClass} gap-5`}>
+              <FinalPodium
+                title={survivorTitle}
+                entries={gamePlayers.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, points: p.lives }))}
+                format={formatLives}
+              />
+            </section>
+            <BottomDock>
+              {isHost && (
+                <GameButton variant="game" onClick={resetGame}>
+                  <RotateCcw /> Jogar de novo
+                </GameButton>
+              )}
+              <ShareButton
+                title="Campo Minado"
+                text={`Campo Minado: ${survivorTitle} Joga com a gente!`}
+                url={`${window.location.origin}${import.meta.env.BASE_URL}campo-minado?pin=${room}`}
+              />
+            </BottomDock>
+          </>
         )}
       </main>
       <BottomSheet

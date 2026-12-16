@@ -1,3 +1,4 @@
+import { useShortcut } from "@/hooks/useShortcut";
 import { useEffect, useState } from "react";
 import type { PointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -260,10 +261,16 @@ export function BatataTable({ players, selfId, holderId, explodedId, passMode = 
         }
       };
 
+  useShortcut((event) => {
+    if (event.key !== " ") return;
+    onPass?.();
+    return true;
+  }, Boolean(onPass) && !aimMode);
+
   return (
     <motion.div
       // Com a batata, a mesa inteira é o controle de passar: `touch-none` impede que o toque role a página.
-      className={`neon-box relative aspect-square w-full max-w-[340px] select-none rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] sm:max-w-[max(340px,min(500px,calc(100dvh_-_300px)))] ${
+      className={`neon-box relative aspect-square w-full max-w-[340px] select-none rounded-full border border-dashed border-[#4a34a8] bg-[#150d33] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] sm:max-w-[max(340px,min(500px,calc(100dvh_-_420px)))] ${
         onPass ? "cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#00e5ff]" : ""
       }`}
       role={onPass ? "button" : "group"}

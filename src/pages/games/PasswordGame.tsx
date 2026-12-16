@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
+import { Dices } from "lucide-react";
 import { GameIcon } from "@/components/games/GameIcon";
 
 import { NumberStepper, SettingRow, SettingsPanel } from "@/components";
@@ -64,10 +65,16 @@ export function PasswordGame() {
   // palavras com hífen podem quebrar linha: o limite de largura é o maior trecho entre hífens
   const longest = Math.max(0, ...round.flatMap((word) => word.split("-").map((part) => part.length)));
   // largura relativa à tela da TV, com teto em px para não estourar a altura em telas largas
-  const [countCqw, capPx] = round.length <= 5 ? [8, 46] : round.length <= 8 ? [5.8, 34] : [4.4, 26];
+  const [countCqw, capPx] = round.length <= 5 ? [8, 36] : round.length <= 8 ? [5.8, 26] : [4.4, 15];
   return (
     <GameLayout
       title="Mega senha"
+      subtitle={round.length === 0 ? "Um aparelho só" : "Rodada no ar"}
+      action={
+        <GameButton variant="game" onClick={draw} disabled={tuning}>
+          <Dices /> Sortear rodada
+        </GameButton>
+      }
       onSettings={() => setSettingsOpen(true)}
       onReset={() => {
         setRound([]);
@@ -77,7 +84,7 @@ export function PasswordGame() {
       resetOpen={resetOpen}
       setResetOpen={setResetOpen}>
       <TvFrame
-        className="my-auto"
+        className="my-auto md:max-w-[min(900px,calc((100dvh_-_430px)*16/9_+_72px))]"
         color="#e84393"
         staticActive={tuning}
         screen={

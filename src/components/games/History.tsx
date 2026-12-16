@@ -1,18 +1,35 @@
-export function History({ items, vertical = false }: { items: string[]; vertical?: boolean }) {
+import { Side, useHasSide } from "@/components/SidePanel";
+import { HorizontalScroll } from "@/components/games/HorizontalScroll";
+
+/** Sorteados da sessão numa faixa só, do mais novo para o mais antigo. */
+export function History({ items }: { items: string[] }) {
+  const side = useHasSide();
+  const rows = items.map((item, index) => (
+    <li
+      key={`${item}-${items.length - index}`}
+      className="grid h-11 min-w-11 place-items-center rounded-lg border border-border bg-card px-2.5 font-game-pixel text-sm whitespace-nowrap">
+      {item}
+    </li>
+  ));
+
   return (
-    <section className={`flex flex-col gap-2.5 px-0.5 py-3 ${vertical ? "grid grid-cols-[auto_1fr] items-start" : ""}`} aria-label="Itens sorteados">
-      <span className="shrink-0 text-[10px] font-extrabold tracking-[.15em] text-[#85809d]">SORTEADOS</span>
-      <div className={`grid w-full gap-2 ${vertical ? "grid-cols-1" : "grid-cols-[repeat(auto-fill,minmax(78px,1fr))]"}`}>
-        {items.length === 0 ? (
-          <span className="col-span-full text-[13px] text-[#6d6980]">Nada por aqui ainda</span>
+    <Side slot="info">
+    <section className="flex w-full flex-col gap-2">
+      <h2 className="font-game-pixel text-xs">Histórico</h2>
+      {items.length === 0 ? (
+        <p className="h-11 text-[13px] leading-[44px] text-muted-foreground">Nada sorteado ainda.</p>
+      ) : (
+        side ? (
+          <ul aria-label="Itens sorteados" className="flex flex-wrap gap-2">
+            {rows}
+          </ul>
         ) : (
-          items.map((item, index) => (
-            <span className="grid min-h-[41px] min-w-0 place-items-center rounded-[6px] bg-[#1b1040] px-3 text-center font-extrabold whitespace-nowrap text-[#ebe8f5]" key={`${item}-${index}`}>
-              {item}
-            </span>
-          ))
-        )}
-      </div>
+          <HorizontalScroll label="Itens sorteados" resetKey={items.length}>
+            {rows}
+          </HorizontalScroll>
+        )
+      )}
     </section>
+    </Side>
   );
 }

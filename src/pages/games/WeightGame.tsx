@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Dices } from "lucide-react";
 import { DrawError, DrawStage } from "@/components/games/DrawStage";
 
 import { NumberStepper, SettingRow, SettingsPanel } from "@/components";
@@ -39,7 +40,13 @@ export function WeightGame() {
   };
   return (
     <GameLayout
-      title="Sortear peso"
+      title="Peso"
+      subtitle={history.length === 0 ? "Um aparelho só" : `${history.length} ${history.length === 1 ? "peso sorteado" : "pesos sorteados"}`}
+      action={
+        <GameButton variant="game" onClick={draw}>
+          <Dices /> Sortear peso
+        </GameButton>
+      }
       onSettings={() => setSettingsOpen(true)}
       onReset={() => {
         setResult(null);

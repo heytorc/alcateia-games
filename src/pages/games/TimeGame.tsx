@@ -1,12 +1,10 @@
+import { RoomEntry } from "@/components/games/RoomEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GameIcon } from "@/components/games/GameIcon";
-import { Play, RotateCcw, SkipForward, Trophy, Plus, LogIn } from "lucide-react";
+import { Play, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { celebrate, GameActions, GameDialogFooter, GameHeader, NumberStepper, Shell, Switch } from "@/components";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { celebrate, GameDialogFooter, GameHeader, NumberStepper, Shell, Switch } from "@/components";
 import { Label } from "@/components/ui/label";
 import { playStopwatchStartSound, playStopwatchStopSound, playSuccessHorn } from "@/lib/audio";
 import { supabase } from "@/lib/realtime";
@@ -14,20 +12,23 @@ import { drawUniqueInteger, formatStopwatch, createRoomPin, tabClientId } from "
 import { createRoomSync, syncStorageKey, type RoomSync } from "@/lib/room-sync";
 import { useRoomWake } from "@/hooks/useRoomWake";
 import { RoomDirectory } from "@/components/games/RoomDirectory";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useGameStore } from "@/lib/store";
 import { JoinRoomDialog } from "@/components/games/JoinRoomDialog";
-import { roomDescriptionClass, roomHeadingClass, roomPageClass } from "@/components/games/room-styles";
+import { gameMainClass } from "@/components/games/room-styles";
 import { isHostRoom, setHostRoom, useRestoreRoom } from "@/hooks/useRestoreRoom";
 import { ErrorPage } from "@/components/ErrorPage";
 import { useOnline } from "@/hooks/useOnline";
 import { GameButton } from "@/components/games/GameButton";
-import { LedSign } from "@/components/games/LedSign";
 import { PartialPodium, podiumOrder } from "@/components/games/PartialPodium";
 import { DigitalTimer } from "@/components/games/DigitalTimer";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { PlayerListItem } from "@/components/games/PlayerList";
-import { WolfFieldLobby } from "@/components/games/WolfFieldLobby";
+import { BottomDock, DockNote } from "@/components/BottomDock";
+import { DoneChips } from "@/components/games/DoneChips";
+import { FinalPodium } from "@/components/games/FinalPodium";
+import { ShareButton } from "@/components/games/ShareButton";
+import { StatRow } from "@/components/games/StatRow";
+import { RoomLobby } from "@/components/games/RoomLobby";
 
 type Score = { id: string; name: string; avatar: string; excessMs: number };
 type RoundStartPayload = {
@@ -64,31 +65,11 @@ function targetOptionCount(maxTargetSeconds: number, precision: TargetPrecision)
   return precision === "seconds" ? maxTargetSeconds - 4 : (maxTargetSeconds - 5) * 100 + 1;
 }
 
-function RoomSettingsSummary({ roundCount, maxTargetSeconds, targetPrecision, hideTargetOnStart }: RoomConfig) {
-  const items = [
-    ["Rodadas", String(roundCount)],
-    ["Tempo máximo", `${maxTargetSeconds}s`],
-    ["Precisão", targetPrecision === "seconds" ? "Segundos" : "Centésimos"],
-    ["Ver tempo", hideTargetOnStart ? "Não" : "Sim"],
-  ];
-  return (
-    <dl aria-label="Configurações da sala" className="grid w-full max-w-[520px] grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-md border border-[#4a34a8] bg-[#150d33] p-2.5">
-          <dt className="text-[10px] tracking-[.12em] text-[#9b97b2] uppercase">{label}</dt>
-          <dd className="mt-1 font-game-pixel text-sm text-white">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function TimeGame() {
   const navigate = useNavigate();
   const [room, setRoom] = useState("");
   const [roundCount, setRoundCount] = useState(5);
   const [maxTargetSeconds, setMaxTargetSeconds] = useState(10);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [roundCountInput, setRoundCountInput] = useState("5");
   const [maxTargetSecondsInput, setMaxTargetSecondsInput] = useState("10");
@@ -118,6 +99,7 @@ export function TimeGame() {
     id,
     ...player,
     tag: id === playerId.current ? (isHost ? "HOST" : "VOCÊ") : undefined,
+    status: scores.some((score) => score.id === id) ? formatStopwatch(scores.find((score) => score.id === id)!.excessMs) : undefined,
   }));
   const channelRef = useRef<RealtimeChannel | null>(null);
   const startedAt = useRef(0);
@@ -486,7 +468,6 @@ export function TimeGame() {
 
   const leaveConfig = { host: isHost, onConfirm: isHost ? closeRoom : leaveRoom };
 
-  const setupPageClass = "w-full px-5 md:px-10";
 
   const configForm = (
     <div className="flex flex-col gap-y-3 mb-4">
@@ -575,57 +556,19 @@ export function TimeGame() {
   if (!joined)
     return (
       <Shell>
-        <main className={setupPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Tempo certo"
-            actions={
-              !isDesktop && (
-                <RoomDirectory
-                  variant="drawer"
-                  game="time"
-                  isHosting={false}
-                  hostName=""
-                  hostAvatar=""
-                  pin=""
-                  disabled={!profile.name.trim()}
-                  onJoin={joinListedRoom}
-                />
-              )
-            }
           />
-          <section className="grid w-full items-start gap-8 py-10 md:grid-cols-2 md:gap-12 md:py-16">
-            <div className="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
-              <GameIcon id="time" size={57} />
-              <h2 className={roomHeadingClass}>Chegue no tempo certo</h2>
-              <p className={roomDescriptionClass}>
-                Inicie o cronômetro no clique e pare o mais próximo possível do tempo sorteado.
-              </p>
-              {!profile.name && (
-                <p className="text-sm text-[#ffd0d0]">
-                  Defina seu nome pelo perfil na barra superior antes de entrar em uma sala.
-                </p>
-              )}
-              <GameActions className="md:mx-0 md:justify-start">
-                <GameButton variant="game" onClick={() => setCreateDialogOpen(true)}>
-                  <Plus /> Criar sala
-                </GameButton>
-                <GameButton variant="info" onClick={() => setJoinDialogOpen(true)}>
-                  <LogIn /> Entrar na sala
-                </GameButton>
-              </GameActions>
-            </div>
-            {isDesktop && (
-              <RoomDirectory
-                game="time"
-                isHosting={false}
-                hostName=""
-                hostAvatar=""
-                pin=""
-                disabled={!profile.name.trim()}
-                onJoin={joinListedRoom}
-              />
-            )}
-          </section>
+          <RoomEntry
+            game="time"
+            heading="Chegue no tempo certo"
+            description="Pare o cronômetro o mais perto possível do alvo. Sem olhar para o relógio, se a sala quiser."
+            tags={["1+ jogador", "Menor erro vence"]}
+            onCreate={() => setCreateDialogOpen(true)}
+            onJoin={() => setJoinDialogOpen(true)}
+            onJoinListed={joinListedRoom}
+          />
           <BottomSheet
             open={createDialogOpen}
             onOpenChange={setCreateDialogOpen}
@@ -654,88 +597,64 @@ export function TimeGame() {
       </Shell>
     );
 
-  if (finished)
+  if (finished) {
+    const [champion] = leaderboard;
     return (
       <Shell>
-        <main className={roomPageClass}>
-          <GameHeader title="Tempo certo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <Card className="mx-auto my-[35px] flex w-full max-w-[670px] items-center rounded-[6px] p-9 text-center sm:p-9">
-            <CardContent className="flex w-full flex-col items-center gap-5">
-              <Trophy className="mb-3 text-[#fdcb6e]" size={48} />
-              <Badge variant="outline">RESULTADO FINAL</Badge>
-              <h2 className="mt-2.5 mb-[25px] font-heading text-[34px] font-bold">Pódio da alcateia</h2>
-              <div className="mb-[25px] grid w-full gap-2">
-                {leaderboard.map((score) => {
-                  const scoreValue = Math.floor(score.excessMs / 10);
-                  const rank = leaderboard.filter((s) => Math.floor(s.excessMs / 10) < scoreValue).length + 1;
-                  const isWinner = rank === 1;
-
-                  return (
-                    <div
-                      className={`grid grid-cols-[42px_1fr_auto] items-center gap-3 rounded-[6px] bg-[#1b1040] p-3.5 text-left ${isWinner ? "bg-[#fdcb6e] text-[#29223e]" : ""}`}
-                      key={score.id}>
-                      <span
-                        className={`font-heading text-xl font-bold ${isWinner ? "text-[#4b3c16]" : "text-[#bbb5d3]"}`}>
-                        {rank}º
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <strong className="whitespace-nowrap">
-                          {score.avatar} {score.name}
-                        </strong>
-                        {isWinner && (
-                          <Badge className="h-5 px-1.5 text-[10px] font-bold uppercase bg-[#4b3c16] text-white rounded-md">
-                            Vencedor
-                          </Badge>
-                        )}
-                      </div>
-                      <small className={isWinner ? "text-[#4b3c16]" : "text-[#b8b2c8]"}>
-                        {formatStopwatch(score.excessMs)}
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-              {isHost && (
-                <GameActions>
-                  <GameButton variant="game" onClick={backToLobby}>
-                    <RotateCcw /> Jogar novamente
-                  </GameButton>
-                </GameActions>
-              )}
-            </CardContent>
-          </Card>
+        <main className={gameMainClass}>
+          <GameHeader title="Tempo certo" subtitle="Fim de jogo" room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className="mx-auto mb-6 flex w-full max-w-[520px] flex-col items-center gap-5 text-center">
+            <FinalPodium
+              lowerIsBetter
+              subtitle={`Menor erro em ${roundCount} ${roundCount === 1 ? "rodada" : "rodadas"}`}
+              // em centésimos, que é a resolução do empate
+              entries={leaderboard.map(({ id, name, avatar, excessMs }) => ({ id, name, avatar, points: Math.floor(excessMs / 10) }))}
+              format={(value) => formatStopwatch(value * 10)}
+            />
+          </section>
+          <BottomDock>
+            {isHost && (
+              <GameButton variant="game" onClick={backToLobby}>
+                <RotateCcw /> Jogar de novo
+              </GameButton>
+            )}
+            <ShareButton
+              title="Tempo certo"
+              text={`Tempo certo: ${champion ? `${champion.name} ganhou com ${formatStopwatch(champion.excessMs)} de erro` : "partida encerrada"}. Joga com a gente!`}
+              url={`${window.location.origin}${import.meta.env.BASE_URL}time?pin=${room}`}
+            />
+          </BottomDock>
         </main>
       </Shell>
     );
+  }
 
   if (targetMilliseconds === null)
     return (
       <Shell>
-        <main className={roomPageClass}>
+        <main className={gameMainClass}>
           <GameHeader
             title="Tempo certo"
             room={{ pin: room, players: roster }}
             onSettings={isHost ? openSettings : undefined}
             leave={leaveConfig}
           />
-          <div className="my-10 flex w-full flex-col items-center gap-6 text-center">
-            <h2 className={roomHeadingClass}>Alcateia reunida</h2>
-            <WolfFieldLobby players={roster} room={room} />
-            <RoomSettingsSummary
-              roundCount={roundCount}
-              maxTargetSeconds={maxTargetSeconds}
-              targetPrecision={targetPrecision}
-              hideTargetOnStart={hideTargetOnStart}
-            />
-            {isHost ? (
-              <GameActions>
-                <GameButton variant="game" onClick={() => startRound(1)}>
-                  <Play /> Iniciar
-                </GameButton>
-              </GameActions>
-            ) : (
-              <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar o jogo.</p>
-            )}
+          <RoomLobby
+            game="time"
+            pin={room}
+            players={roster}
+            isHost={isHost}
+            action={
+              <GameButton variant="game" onClick={() => startRound(1)}>
+                <Play /> Iniciar
+              </GameButton>
+            }
+            tags={[
+              `${roundCount} rodadas`,
+              `Máximo ${maxTargetSeconds}s`,
+              targetPrecision === "seconds" ? "Segundos" : "Centésimos",
+              hideTargetOnStart ? "Tempo escondido" : "Tempo visível",
+            ]}>
             <RoomDirectory
               game="time"
               isHosting={isHost}
@@ -746,7 +665,7 @@ export function TimeGame() {
               rounds={roundCount}
               onJoin={() => undefined}
             />
-          </div>
+          </RoomLobby>
           <BottomSheet
             open={settingsOpen}
             onOpenChange={(open) => !open && closeSettings()}
@@ -768,52 +687,43 @@ export function TimeGame() {
       </Shell>
     );
 
+  const bodyClass = "mx-auto mb-4 flex w-full max-w-[520px] flex-col items-center gap-3.5 text-center";
+
   if (podium)
     return (
       <Shell>
-        <main className={`${roomPageClass}`}>
-          <GameHeader title="Tempo certo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-          <section className="mx-auto my-[25px] flex w-full max-w-[560px] flex-col items-center gap-10">
-            <div className="text-center">
-              <Badge variant="outline" className="mb-3">
-                RODADA {podium.round}/{roundCount}
-              </Badge>
-              <h2 className="font-heading text-[28px] font-bold">Pódio parcial</h2>
-            </div>
+        <main className={gameMainClass}>
+          <GameHeader title="Tempo certo" subtitle={`Rodada ${podium.round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+          <section className={bodyClass}>
+            <h2 className="font-game-pixel text-xl">Pódio parcial</h2>
             <PartialPodium players={podium.scores} previousOrder={podium.previous} selfId={playerId.current} />
-            {isHost && (
-              <GameActions>
-                <GameButton variant="game" onClick={() => startRound(round + 1)}>
-                  <SkipForward /> Continuar
-                </GameButton>
-              </GameActions>
-            )}
-            {!isHost && <p className={roomDescriptionClass}>Aguarde o anfitrião iniciar a próxima rodada.</p>}
           </section>
+          <BottomDock>
+            {isHost ? (
+              <GameButton variant="game" onClick={() => startRound(round + 1)}>
+                <SkipForward /> Próxima rodada
+              </GameButton>
+            ) : (
+              <DockNote>Aguarde o anfitrião seguir.</DockNote>
+            )}
+          </BottomDock>
         </main>
       </Shell>
     );
 
   return (
     <Shell>
-      <main className={roomPageClass}>
-        <GameHeader title="Tempo certo" room={{ pin: room, players: roster }} leave={leaveConfig} />
-        <section className="mx-auto my-[25px] mb-[60px] flex w-full max-w-[700px] flex-col items-center gap-15">
-          <div className="flex w-full flex-row items-end justify-between gap-4 sm:gap-8">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-3 text-center">
-              <span className="text-base text-[#c9c4dd]">Rodada</span>
-              <LedSign className="w-full text-center">
-                {round}/{roundCount}
-              </LedSign>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-3 rounded-md text-center">
-              <span className="text-base text-[#c9c4dd]">Tempo alvo</span>
-              <div className="w-full max-w-[280px] rounded-sm bg-[#ffe14a] px-3 py-4 font-heading text-[clamp(16px,5.2vw,30px)] font-bold tracking-normal text-[#12040a] shadow-[6px_6px_0_#ff4552] sm:px-7 sm:tracking-wide">
-                {formatStopwatch(targetMilliseconds)}
-              </div>
-            </div>
-          </div>
+      <main className={gameMainClass}>
+        <GameHeader title="Tempo certo" subtitle={`Rodada ${round} de ${roundCount}`} room={{ pin: room, players: roster }} leave={leaveConfig} />
+        <section className={`${bodyClass} flex-1`}>
+          <StatRow
+            stats={[
+              { label: "Rodada", value: `${round}/${roundCount}` },
+              { label: "Tempo alvo", value: formatStopwatch(targetMilliseconds), color: "#ffe14a" },
+            ]}
+          />
           <DigitalTimer
+            className="flex min-h-48 flex-1 flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:justify-center"
             elapsedMs={elapsedMs}
             running={running}
             finished={roundResult !== null}
@@ -824,27 +734,26 @@ export function TimeGame() {
           <p className="sr-only" aria-live="polite">
             {roundResult !== null && `Seu cronômetro marcou ${formatStopwatch(elapsedMs)}.`}
           </p>
-          {isHost && (
-            <>
-              <GameActions>
-                {round < roundCount ? (
-                  <GameButton disabled={!allSubmitted} onClick={showPartialPodium}>
-                    <SkipForward /> Próxima rodada
-                  </GameButton>
-                ) : (
-                  <GameButton variant="warning" disabled={!allSubmitted} onClick={finishGame}>
-                    <Trophy /> Ver pódio
-                  </GameButton>
-                )}
-              </GameActions>
-              {!allSubmitted && (
-                <small className="w-full text-center my-5 text-xs text-[#bcb5cf]">
-                  Aguardando participantes: {submitted.length}/{playerIds.length} finalizaram.
-                </small>
-              )}
-            </>
-          )}
+          <DoneChips label="Quem já parou" people={roster} done={(id) => submitted.includes(id)} />
         </section>
+        <BottomDock>
+          {!isHost ? (
+            <DockNote>{roundResult === null ? "Pare o seu cronômetro." : "Aguarde o anfitrião seguir."}</DockNote>
+          ) : round < roundCount ? (
+            <GameButton disabled={!allSubmitted} onClick={showPartialPodium}>
+              <SkipForward /> Próxima rodada
+            </GameButton>
+          ) : (
+            <GameButton variant="warning" disabled={!allSubmitted} onClick={finishGame}>
+              <Trophy /> Ver pódio
+            </GameButton>
+          )}
+          {isHost && !allSubmitted && (
+            <small className="text-xs text-muted-foreground">
+              {submitted.length} de {playerIds.length} finalizaram.
+            </small>
+          )}
+        </BottomDock>
       </main>
     </Shell>
   );
