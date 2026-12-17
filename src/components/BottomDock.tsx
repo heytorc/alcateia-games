@@ -27,7 +27,7 @@ export function BottomDock({ children, space = false }: { children: ReactNode; s
       </Side>
     );
   return (
-    <footer className="full-bleed sticky bottom-0 z-30 mt-auto border-t border-border bg-card px-4 pt-3.5 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <footer className="full-bleed sticky bottom-0 z-30 mt-auto border-t border-border bg-card ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-3.5 pb-[max(28px,env(safe-area-inset-bottom))]">
       <div className="mx-auto flex w-full max-w-[420px] flex-col gap-2.5 text-center">{children}</div>
     </footer>
   );
