@@ -639,8 +639,8 @@ em {
   margin: auto;
 }
 
+/* O padding vem das classes do GameHeader (área segura do topo e das laterais); regra sem camada vence as utilitárias */
 .game-header {
-  padding: 16px 0 20px;
   display: flex;
   align-items: center;
   gap: 16px;
