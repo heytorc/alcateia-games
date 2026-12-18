@@ -1881,7 +1881,11 @@ select,
 .modal-backdrop { background: rgba(5, 3, 14, .82); }
 
 /* faixas de borda a borda (barra do topo e rodapé) dentro de um `main` centralizado */
-.full-bleed { width: 100vw; margin-inline: calc(50% - 50vw); }
+.full-bleed {
+  width: 100vw;
+  /* O Shell recua as áreas seguras (entalhe na horizontal); a faixa volta a cobrir a tela toda e cada uma recua o próprio conteúdo */
+  margin-inline: calc(50% - 50vw + (env(safe-area-inset-right) - env(safe-area-inset-left)) / 2) calc(50% - 50vw + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+}
 
 /* WolfFieldLobby: cena em pixel art (lobby-scenes.ts) desenhada num canvas atrás dos lobos */
 .wolf-field {
